@@ -35,15 +35,22 @@ public interface SkillingNotifierConfig extends Config
         return false;
     }
 
+    @ConfigItem(keyName = "notifyHerbs", name = "Notify when herbs ready",
+        description = "Send one alert when healthy planted herbs recorded by Time Tracking are estimated ready.", position = 2, section = TIMERS)
+    default boolean notifyHerbs()
+    {
+        return false;
+    }
+
     @ConfigItem(keyName = "showStatus", name = "Show tracked timers",
-        description = "Tick to see timers for the current or most recently used account.", position = 2, section = TIMERS)
+        description = "Tick to see timers for the current or most recently used account.", position = 3, section = TIMERS)
     default boolean showStatus()
     {
         return false;
     }
 
     @ConfigItem(keyName = "discordNotifications", name = "Discord notifications",
-        description = "Enable notifications to your configured Discord webhook.", warning = WARNING, position = 0, section = DISCORD)
+        description = "Send notifications, including your OSRS username, to your configured Discord webhook.", warning = WARNING, position = 0, section = DISCORD)
     default boolean discordNotifications()
     {
         return false;
@@ -65,7 +72,7 @@ public interface SkillingNotifierConfig extends Config
     }
 
     @ConfigItem(keyName = "telegramNotifications", name = "Telegram notifications",
-        description = "Enable notifications to your configured Telegram bot.", warning = WARNING, position = 0, section = TELEGRAM)
+        description = "Send notifications, including your OSRS username, to your configured Telegram bot.", warning = WARNING, position = 0, section = TELEGRAM)
     default boolean telegramNotifications()
     {
         return false;

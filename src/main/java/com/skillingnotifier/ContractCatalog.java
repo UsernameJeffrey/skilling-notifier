@@ -67,6 +67,10 @@ final class ContractCatalog
                     {
                         throw new IllegalStateException("Duplicate farming state");
                     }
+                    if (state.contractType <= 0)
+                    {
+                        continue;
+                    }
                     State previous = contracts.putIfAbsent(state.itemId, state);
                     if (previous != null && previous.contractType != state.contractType)
                     {

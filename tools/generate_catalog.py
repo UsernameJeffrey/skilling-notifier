@@ -82,7 +82,7 @@ def main():
         for (PatchImplementation patch : PatchImplementation.values()) {
             for (int value = 0; value < 256; value++) {
                 PatchState s = patch.forVarbitValue(value);
-                if (s == null || s.getProduce().getContractVarbitValue() <= 0) continue;
+                if (s == null || (s.getProduce().getContractVarbitValue() <= 0 && s.getProduce() != Produce.HUASCA)) continue;
                 Produce p = s.getProduce();
                 System.out.printf("%s\\t%d\\t%d\\t%d\\t%s\\t%s\\t%d\\t%d\\t%d\\t%b%n",
                     patch.name(), value, p.getItemID(), p.getContractVarbitValue(),
