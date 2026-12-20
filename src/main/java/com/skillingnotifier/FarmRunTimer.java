@@ -102,7 +102,7 @@ final class FarmRunTimer
                 {
                     result.append('\n');
                 }
-                result.append(FarmPatchLocations.PATCHES.get(patch.patch).name).append(" > ").append(patch.crop);
+                result.append(FarmPatchLocations.PATCHES.get(patch.patch).name).append(" (").append(patch.crop).append(')');
             }
             return result.toString();
         }
