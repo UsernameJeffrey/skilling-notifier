@@ -14,9 +14,9 @@ final class SkillingNotification
     final String message;
     final String crop;
     final int color;
-    final int icon;
+    final String icon;
 
-    private SkillingNotification(String heading, String player, String message, String crop, int color, int icon)
+    private SkillingNotification(String heading, String player, String message, String crop, int color, String icon)
     {
         this.heading = heading;
         this.player = player;
@@ -30,31 +30,31 @@ final class SkillingNotification
     {
         return new SkillingNotification("🟢 Farming contract", player,
             checkHealth ? "Farming contract ready to check health" : "Farming contract ready to harvest",
-            crop, 0x2ECC71, item);
+            crop, 0x2ECC71, "Seed_pack.png");
     }
 
     static SkillingNotification herbs(String player)
     {
         return new SkillingNotification("🌿 Herb run", player, "Herbs are ready to harvest", null,
-            0x196F3D, ItemID.GUAM_LEAF);
+            0x196F3D, "Ranarr_weed.png");
     }
 
     static SkillingNotification birdhouses(String player)
     {
         return new SkillingNotification("🟠 Bird houses", player, "Bird houses are ready to check", null,
-            0xE67E22, ItemID.BIRDHOUSE_NORMAL);
+            0xE67E22, "Birdhouse.png");
     }
 
     static SkillingNotification test()
     {
         return new SkillingNotification("Skilling Notifier test", null,
-            "Skilling Notifier: test notification. Your notification channel is working.", null, 0x2ECC71, ItemID.DIBBER);
+            "Skilling Notifier: test notification. Your notification channel is working.", null, 0x2ECC71, null);
     }
 
     JsonObject discordEmbed(Instant timestamp)
     {
         JsonObject embed = new JsonObject();
-        embed.addProperty("title", heading);
+        embed.addProperty("title", icon == null ? heading : heading.substring(heading.indexOf(' ') + 1));
         if (player != null)
         {
             JsonObject author = new JsonObject();
@@ -64,10 +64,10 @@ final class SkillingNotification
         embed.addProperty("description", message + (crop == null ? "" : "\n\nCrop: " + crop));
         embed.addProperty("color", color);
         JsonObject thumbnail = new JsonObject();
-        thumbnail.addProperty("url", ICON_BASE + icon + ".png");
+        thumbnail.addProperty("url", icon == null ? ICON_BASE + ItemID.DIBBER + ".png" : "attachment://" + icon);
         embed.add("thumbnail", thumbnail);
         JsonObject footer = new JsonObject();
-        footer.addProperty("text", NAME);
+        footer.addProperty("text", icon == null ? NAME : NAME + " • Estimated readiness");
         embed.add("footer", footer);
         embed.addProperty("timestamp", timestamp.toString());
         return embed;
@@ -77,7 +77,7 @@ final class SkillingNotification
     {
         return "<b>" + html(heading) + "</b>\n"
             + (player == null ? "" : "<b>" + html(player) + "</b>\n")
-            + "\n" + html(message) + (crop == null ? "" : "\n\nCrop: " + html(crop)) + "\n\n" + NAME;
+            + "\n" + html(message) + (crop == null ? "" : "\n\nCrop: " + html(crop)) + "\n\n" + NAME + (icon == null ? "" : " • Estimated readiness");
     }
 
     private static String html(String value)

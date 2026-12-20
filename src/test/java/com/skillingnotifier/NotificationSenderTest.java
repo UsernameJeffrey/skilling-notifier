@@ -200,28 +200,52 @@ public class NotificationSenderTest
         String[] titles = {"🟢 Farming contract", "🌿 Herb run", "🟠 Bird houses"};
         String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Herbs are ready to harvest", "Bird houses are ready to check"};
         int[] colors = {0x2ECC71, 0x196F3D, 0xE67E22};
-        int[] icons = {ItemID.LANTADYME, ItemID.GUAM_LEAF, ItemID.BIRDHOUSE_NORMAL};
+        String[] icons = {"Seed_pack.png", "Ranarr_weed.png", "Birdhouse.png"};
         for (int i = 0; i < notifications.length; i++)
         {
             JsonObject discord = notifier.payload(DISCORD, credentials, notifications[i]);
             assertFalse(discord.has("content"));
             assertEquals(0, discord.getAsJsonObject("allowed_mentions").getAsJsonArray("parse").size());
             JsonObject embed = discord.getAsJsonArray("embeds").get(0).getAsJsonObject();
-            assertEquals(titles[i], embed.get("title").getAsString());
+            assertEquals(titles[i].substring(titles[i].indexOf(' ') + 1), embed.get("title").getAsString());
             assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
             assertEquals(descriptions[i], embed.get("description").getAsString());
             assertEquals(colors[i], embed.get("color").getAsInt());
-            assertEquals("https://static.runelite.net/cache/item/icon/" + icons[i] + ".png",
+            assertEquals("attachment://" + icons[i],
                 embed.getAsJsonObject("thumbnail").get("url").getAsString());
-            assertEquals("Skilling Notifier", embed.getAsJsonObject("footer").get("text").getAsString());
+            assertEquals("Skilling Notifier • Estimated readiness", embed.getAsJsonObject("footer").get("text").getAsString());
+            assertEquals(icons[i], discord.getAsJsonArray("attachments").get(0).getAsJsonObject().get("filename").getAsString());
+            assertNotNull(getClass().getResource("/notification-icons/" + icons[i]));
             assertNotNull(Instant.parse(embed.get("timestamp").getAsString()));
             assertFalse(embed.has("image"));
             JsonObject telegram = notifier.payload(TELEGRAM, credentials, notifications[i]);
             assertEquals("HTML", telegram.get("parse_mode").getAsString());
-            assertEquals("<b>" + titles[i] + "</b>\n<b>Player Name</b>\n\n" + descriptions[i] + "\n\nSkilling Notifier",
+            assertEquals("<b>" + titles[i] + "</b>\n<b>Player Name</b>\n\n" + descriptions[i] + "\n\nSkilling Notifier • Estimated readiness",
                 telegram.get("text").getAsString());
             assertFalse(telegram.has("timestamp"));
         }
+    }
+
+    @Test
+    public void discordSendsBundledPngInSameWebhookRequest()
+    {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            assertEquals("discord.com", chain.request().url().host());
+            assertTrue(chain.request().body().contentType().toString().startsWith("multipart/form-data"));
+            Buffer buffer = new Buffer();
+            chain.request().body().writeTo(buffer);
+            String body = buffer.readUtf8();
+            assertTrue(body.contains("payload_json"));
+            assertTrue(body.contains("files[0]"));
+            assertTrue(body.contains("attachment://Seed_pack.png"));
+            assertTrue(body.contains("image/png"));
+            assertFalse(body.contains("dummy_token"));
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(204).message("Mock").body(ResponseBody.create(null, "")).build();
+        }).build();
+        NotificationSender notifier = new NotificationSender(client, new Gson());
+        assertTrue(notifier.send(DISCORD, credentials, SkillingNotification.contract("Player Name",
+            "Lantadyme", ItemID.LANTADYME, false)).success);
     }
 
     @Test
