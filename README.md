@@ -11,6 +11,7 @@ Receive Discord and Telegram notifications from RuneLite when your Farming Guild
 - **Bird house runs:** get one notification when all tracked, seeded bird houses in a run are estimated to be ready.
 - Notifications while logged out, if RuneLite remains open.
 - Independent Discord and Telegram settings.
+- Optional Discord @mention ping so you get a personal notification.
 - Tracks only the current or most recently played OSRS account, with saved delivery history.
 
 ## Getting started
@@ -27,7 +28,7 @@ Install **Skilling Notifier** from the RuneLite Plugin Hub once approved.
 
 ## Discord setup
 
-### Create a Discord Webhook
+### 1. Create a Discord Webhook
 
 1. In your Discord server, right-click the channel you want notifications in.
 2. Click **Edit Channel → Integrations → Webhooks → New Webhook**.
@@ -35,12 +36,18 @@ Install **Skilling Notifier** from the RuneLite Plugin Hub once approved.
 
 You need permission to manage webhooks. See the [Discord webhook guide](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks).
 
-### Configure Discord in RuneLite
+### 2. Get Your Discord User ID (optional, for @mentions)
+
+1. In Discord, go to **Settings → Advanced** and enable **Developer Mode**.
+2. Right-click your username anywhere → **Copy User ID**.
+
+### 3. Configure Discord in RuneLite
 
 1. Open the **Skilling Notifier** settings.
 2. Open the **Discord** section and paste your webhook URL into **Webhook URL**.
-3. Enable **Discord notifications**.
-4. Tick **Send test message** to check that a message arrives in your Discord channel.
+3. Optional: paste your numeric User ID into **Discord User ID (optional)** for a personal @mention above each notification. Leave it blank for no ping.
+4. Enable **Discord notifications**.
+5. Tick **Send test message** to check that a message arrives in your Discord channel and mentions you if configured.
 
 Keep your webhook URL private. Anyone with the URL can use it to post messages through that webhook.
 
@@ -89,6 +96,7 @@ Alternatively, use your own bot and Telegram's official [getUpdates](https://cor
 | Discord notifications | Send enabled alerts to your Discord webhook. |
 | Telegram notifications | Send enabled alerts to your Telegram bot. |
 | Webhook URL | Set your Discord webhook URL. |
+| Discord User ID (optional) | Mention your Discord account in each Discord notification, including test messages. Leave blank for no ping. |
 | Bot Token / Chat ID | Configure your Telegram bot and destination. Both fields are masked. |
 | Send test message | Test only the selected, enabled notification service. |
 | Show tracked timers | View the tracked account, herb patch locations, crop names and estimated completion times in local time. |
@@ -136,6 +144,7 @@ Contracts that require checking health use a corresponding readiness message ins
 
 - **No notifications?** Keep RuneLite open, enable Time Tracking and an alert/service, and use **Send test message** for the selected service.
 - **Discord test fails?** Make sure the webhook still exists and the complete URL starts with `https://discord.com/api/`.
+- **Discord @mention missing?** Copy your numeric User ID (not your username), check that you have access to the channel and check your Discord notification settings. Blank or invalid IDs send notifications without a ping.
 - **Telegram test fails?** Check the bot token and numeric chat ID. Start a conversation with your own bot first, or check its permission to send messages in the target group.
 - **Contract missing?** Visit the Farming Guild and check the matching crop in Time Tracking.
 - **Herbs not tracked?** Visit your planted herb patches and confirm that Time Tracking has recorded them. Enable the herb run timer.
@@ -157,9 +166,9 @@ Contracts that require checking health use a corresponding readiness message ins
 
 - Alerts are sent directly over HTTPS to Discord (`discord.com`) or Telegram (`api.telegram.org`). No server operated by the plugin author or other intermediary is used. Both services are disabled by default; the plugin only contacts a service after you enable it.
 - **Why does RuneLite show an IP address warning?** The receiving service can see the public IP address used for the connection, as with any normal internet request. Skilling Notifier does not actively collect your IP address or include it in notification messages. RuneLite requires a warning when a plugin communicates with external services.
-- The enabled service receives your OSRS display name, timer type, readiness, contract crop (when relevant) and the herb patch locations and crops for herb-run reminders, plus the credentials needed for delivery. Test messages contain no OSRS data.
-- Profile identifiers, patch locations and counts are not sent. Discord embeds reference public RuneLite item icon URLs; Discord retrieves these images, not the plugin. No screenshots are sent.
-- The webhook URL, bot token and chat ID use standard RuneLite settings and may be synchronized when profile sync is enabled. Masked fields are not encryption. Do not share configuration exports or debug logs that may contain credentials.
+- The enabled service receives your OSRS display name, timer type, readiness, contract crop (when relevant) and the herb patch locations and crops for herb-run reminders, plus the credentials needed for delivery. If configured, Discord also receives your Discord User ID for the @mention. Test messages contain no OSRS data.
+- OSRS profile identifiers and patch counts are not sent. Discord notification thumbnails are bundled with the plugin and uploaded in the webhook request. No screenshots are sent.
+- The webhook URL, Discord User ID, bot token and chat ID use standard RuneLite settings and may be synchronized when profile sync is enabled. Masked fields are not encryption. Do not share configuration exports or debug logs that may contain credentials.
 
 ## Feedback and issues
 

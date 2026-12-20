@@ -296,7 +296,8 @@ public class SkillingNotifierPlugin extends Plugin
                 });
             }
             else if ("discordNotifications".equals(key) || "telegramNotifications".equals(key)
-                || "discordWebhook".equals(key) || "telegramBotToken".equals(key) || "telegramChatId".equals(key))
+                || "discordWebhook".equals(key) || "discordUserId".equals(key)
+                || "telegramBotToken".equals(key) || "telegramChatId".equals(key))
             {
                 submit(retries::clear);
             }

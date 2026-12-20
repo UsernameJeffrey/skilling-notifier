@@ -67,6 +67,77 @@ public class NotificationSenderTest
     }
 
     @Test
+    public void optionalMentionOnlyAllowsTheConfiguredUserForAllDiscordMessages()
+    {
+        String id = "123456789012345678";
+        NotificationCredentials withMention = new NotificationCredentials(credentials.webhook,
+            credentials.botToken, credentials.chatId, " " + id + " ");
+        NotificationSender notifier = sender(204, "");
+        SkillingNotification[] messages = {SkillingNotification.test(),
+            SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false),
+            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses("Player Name")};
+        for (SkillingNotification message : messages)
+        {
+            JsonObject discord = notifier.payload(DISCORD, withMention, message);
+            assertEquals("<@" + id + ">", discord.get("content").getAsString());
+            JsonObject allowed = discord.getAsJsonObject("allowed_mentions");
+            assertEquals(0, allowed.getAsJsonArray("parse").size());
+            assertEquals(1, allowed.getAsJsonArray("users").size());
+            assertEquals(id, allowed.getAsJsonArray("users").get(0).getAsString());
+            assertFalse(allowed.has("roles"));
+            assertEquals(notifier.payload(TELEGRAM, credentials, message),
+                notifier.payload(TELEGRAM, withMention, message));
+        }
+    }
+
+    @Test
+    public void invalidMentionIdsNeverPreventNotificationsOrPingAnyone()
+    {
+        NotificationSender notifier = sender(204, "");
+        for (String id : new String[]{null, "", " ", "123", "000000000000000000", "@everyone",
+            "<@123456789012345678>", "123456789012345678 123456789012345679", "18446744073709551616"})
+        {
+            NotificationCredentials invalid = new NotificationCredentials(credentials.webhook, "", "", id);
+            JsonObject discord = notifier.payload(DISCORD, invalid, SkillingNotification.test());
+            assertFalse(discord.has("content"));
+            assertFalse(discord.getAsJsonObject("allowed_mentions").has("users"));
+            assertEquals(0, discord.getAsJsonObject("allowed_mentions").getAsJsonArray("parse").size());
+            assertTrue(notifier.sendTest(DISCORD, invalid, true).success);
+        }
+    }
+
+    @Test
+    public void configuredMentionIsSentByDiscordTest()
+    {
+        String id = "123456789012345678";
+        SkillingNotifierConfig config = new SkillingNotifierConfig()
+        {
+            @Override
+            public String discordWebhook()
+            {
+                return credentials.webhook;
+            }
+
+            @Override
+            public String discordUserId()
+            {
+                return id;
+            }
+        };
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Buffer buffer = new Buffer();
+            chain.request().body().writeTo(buffer);
+            JsonObject json = new Gson().fromJson(buffer.readUtf8(), JsonObject.class);
+            assertEquals("<@" + id + ">", json.get("content").getAsString());
+            assertEquals(id, json.getAsJsonObject("allowed_mentions").getAsJsonArray("users").get(0).getAsString());
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(204).message("Mock").body(ResponseBody.create(null, "")).build();
+        }).build();
+        assertTrue(new NotificationSender(client, new Gson())
+            .sendTest(DISCORD, NotificationCredentials.fromConfig(config), true).success);
+    }
+
+    @Test
     public void telegramRequiresConfirmedSuccess()
     {
         assertTrue(sender(200, "{\"ok\":true}").send(TELEGRAM, credentials, SkillingNotification.test()).success);
@@ -132,6 +203,7 @@ public class NotificationSenderTest
         assertEquals(credentials.webhook, read.webhook);
         assertEquals(credentials.botToken, read.botToken);
         assertEquals(credentials.chatId, read.chatId);
+        assertEquals("", config.discordUserId());
         assertFalse(config.discordNotifications());
         assertFalse(config.telegramNotifications());
         assertFalse(config.sendDiscordTest());

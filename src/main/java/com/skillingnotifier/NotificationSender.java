@@ -69,6 +69,14 @@ final class NotificationSender
             body.add("embeds", embeds);
             JsonObject mentions = new JsonObject();
             mentions.add("parse", new JsonArray());
+            String userId = credentials.discordMentionId();
+            if (!userId.isEmpty())
+            {
+                body.addProperty("content", "<@" + userId + ">");
+                JsonArray users = new JsonArray();
+                users.add(userId);
+                mentions.add("users", users);
+            }
             body.add("allowed_mentions", mentions);
             if (message.icon != null)
             {
