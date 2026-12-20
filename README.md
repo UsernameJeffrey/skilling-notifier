@@ -99,28 +99,28 @@ If upgrading from a version that used a separate credentials dialog, enter your 
 
 ## Example notifications
 
-Discord uses embeds with your OSRS username as author, an item thumbnail, a colored border and a timestamp. Telegram uses bold headings and player names. Both use the following content (example player name):
+Discord uses embeds with your OSRS username as author, a bundled PNG thumbnail (seed pack, Ranarr weed or birdhouse), a colored border and a timestamp. Discord titles have no emoji; Telegram retains emojis and uses bold headings and player names. Both use the following content (example player name):
 
 ```text
 🟢 Farming contract
 Example Player
 Farming contract ready to harvest
 Crop: Lantadyme
-Skilling Notifier
+Skilling Notifier • Estimated readiness
 ```
 
 ```text
 🌿 Herb run
 Example Player
 Herbs are ready to harvest
-Skilling Notifier
+Skilling Notifier • Estimated readiness
 ```
 
 ```text
 🟠 Bird houses
 Example Player
 Bird houses are ready to check
-Skilling Notifier
+Skilling Notifier • Estimated readiness
 ```
 
 Contracts that require checking health use a corresponding readiness message instead of harvest.

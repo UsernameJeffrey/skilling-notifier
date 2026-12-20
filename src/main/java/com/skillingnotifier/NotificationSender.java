@@ -4,12 +4,14 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import okhttp3.Call;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
+import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -68,6 +70,15 @@ final class NotificationSender
             JsonObject mentions = new JsonObject();
             mentions.add("parse", new JsonArray());
             body.add("allowed_mentions", mentions);
+            if (message.icon != null)
+            {
+                JsonObject attachment = new JsonObject();
+                attachment.addProperty("id", 0);
+                attachment.addProperty("filename", message.icon);
+                JsonArray attachments = new JsonArray();
+                attachments.add(attachment);
+                body.add("attachments", attachments);
+            }
         }
         else
         {
@@ -107,8 +118,28 @@ final class NotificationSender
         {
             return new Result(false, "Plugin stopped", 60);
         }
-        Request request = new Request.Builder().url(url)
-            .post(RequestBody.create(JSON, gson.toJson(payload(channel, credentials, message)))).build();
+        String json = gson.toJson(payload(channel, credentials, message));
+        RequestBody requestBody = RequestBody.create(JSON, json);
+        if (channel == DeliveryLedger.Channel.DISCORD && message.icon != null)
+        {
+            // Send the bundled PNG with the webhook itself: no separate image service request.
+            try (InputStream icon = NotificationSender.class.getResourceAsStream("/notification-icons/" + message.icon))
+            {
+                if (icon == null)
+                {
+                    return new Result(false, "Notification icon missing", 300);
+                }
+                requestBody = new MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("payload_json", json)
+                    .addFormDataPart("files[0]", message.icon, RequestBody.create(MediaType.parse("image/png"), icon.readAllBytes()))
+                    .build();
+            }
+            catch (IOException e)
+            {
+                return new Result(false, "Could not read notification icon", 300);
+            }
+        }
+        Request request = new Request.Builder().url(url).post(requestBody).build();
         Call call = client.newCall(request);
         activeRequest = new ActiveRequest(call, permitted);
         if (closed || !permitted.getAsBoolean())
