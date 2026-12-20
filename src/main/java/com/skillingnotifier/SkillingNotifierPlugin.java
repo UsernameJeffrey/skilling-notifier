@@ -576,7 +576,7 @@ public class SkillingNotifierPlugin extends Plugin
                 {
                     continue;
                 }
-                if (deliver(profile, channel, retryKey, SkillingNotification.herbs(player), now))
+                if (deliver(profile, channel, retryKey, SkillingNotification.herbs(player, run), now))
                 {
                     ledger.markHerbsDelivered(profile, channel, run);
                     ledgerDirty = true;

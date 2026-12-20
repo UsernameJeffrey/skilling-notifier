@@ -43,6 +43,7 @@ public class HerbRunTimerTest
         long ready = NOW + 80 * 60;
         HerbRunTimer.Run run = run(NOW + 1200);
         assertEquals(2, run.planted.size());
+        assertEquals("Ardougne > Guam\nCatherby > Ranarr", run.notificationPatches());
         assertEquals(ready, run.readyAt);
         assertFalse(run.ready(ready - 1));
         assertTrue(run.ready(ready));

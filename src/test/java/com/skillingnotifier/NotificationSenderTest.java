@@ -175,6 +175,23 @@ public class NotificationSenderTest
     }
 
 
+    private static HerbRunTimer.Run herbRun()
+    {
+        ContractCatalog catalog = new ContractCatalog();
+        HerbRunTimer timer = new HerbRunTimer(catalog, new ContractTimer(catalog));
+        return timer.run(patch -> {
+            if (HerbRunTimer.PATCHES.get(0).equals(patch))
+            {
+                return "8:120000";
+            }
+            if (HerbRunTimer.PATCHES.get(1).equals(patch))
+            {
+                return "36:120000";
+            }
+            return null;
+        }, 120000, null, null);
+    }
+
     @Test
     public void obsoleteAccountCannotStartNotificationRequest()
     {
@@ -183,10 +200,10 @@ public class NotificationSenderTest
             throw new AssertionError();
         }).build();
         NotificationSender notifier = new NotificationSender(client, new Gson());
-        assertFalse(notifier.send(DISCORD, credentials, SkillingNotification.herbs("Old account"), () -> false).success);
+        assertFalse(notifier.send(DISCORD, credentials, SkillingNotification.herbs("Old account", herbRun()), () -> false).success);
         java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
         // Profile changed after validation, but before starting the HTTP call.
-        assertFalse(notifier.send(TELEGRAM, credentials, SkillingNotification.herbs("Old account"), () -> checks.getAndIncrement() == 0).success);
+        assertFalse(notifier.send(TELEGRAM, credentials, SkillingNotification.herbs("Old account", herbRun()), () -> checks.getAndIncrement() == 0).success);
     }
 
     @Test
@@ -195,10 +212,10 @@ public class NotificationSenderTest
         NotificationSender notifier = sender(204, "");
         SkillingNotification[] notifications = {
             SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false),
-            SkillingNotification.herbs("Player Name"), SkillingNotification.birdhouses("Player Name")
+            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses("Player Name")
         };
-        String[] titles = {"🟢 Farming contract", "🌿 Herb run", "🟠 Bird houses"};
-        String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Herbs are ready to harvest", "Bird houses are ready to check"};
+        String[] titles = {"🟢 Farming contract", "🌿 Herb Run", "🟠 Bird houses"};
+        String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Player Name your herbs are ready to harvest\n\nArdougne > Guam\nCatherby > Ranarr", "Bird houses are ready to check"};
         int[] colors = {0x2ECC71, 0x196F3D, 0xE67E22};
         String[] icons = {"Seed_pack.png", "Ranarr_weed.png", "Birdhouse.png"};
         for (int i = 0; i < notifications.length; i++)
@@ -208,20 +225,30 @@ public class NotificationSenderTest
             assertEquals(0, discord.getAsJsonObject("allowed_mentions").getAsJsonArray("parse").size());
             JsonObject embed = discord.getAsJsonArray("embeds").get(0).getAsJsonObject();
             assertEquals(titles[i].substring(titles[i].indexOf(' ') + 1), embed.get("title").getAsString());
-            assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
-            assertEquals(descriptions[i], embed.get("description").getAsString());
+            if (i == 1)
+            {
+                assertFalse(embed.has("author"));
+                assertEquals("\n" + descriptions[i], embed.get("description").getAsString());
+            }
+            else
+            {
+                assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
+                assertEquals(descriptions[i], embed.get("description").getAsString());
+            }
             assertEquals(colors[i], embed.get("color").getAsInt());
             assertEquals("attachment://" + icons[i],
                 embed.getAsJsonObject("thumbnail").get("url").getAsString());
-            assertEquals("Skilling Notifier • Estimated readiness", embed.getAsJsonObject("footer").get("text").getAsString());
+            assertEquals("Skilling Notifier", embed.getAsJsonObject("footer").get("text").getAsString());
             assertEquals(icons[i], discord.getAsJsonArray("attachments").get(0).getAsJsonObject().get("filename").getAsString());
             assertNotNull(getClass().getResource("/notification-icons/" + icons[i]));
             assertNotNull(Instant.parse(embed.get("timestamp").getAsString()));
             assertFalse(embed.has("image"));
             JsonObject telegram = notifier.payload(TELEGRAM, credentials, notifications[i]);
             assertEquals("HTML", telegram.get("parse_mode").getAsString());
-            assertEquals("<b>" + titles[i] + "</b>\n<b>Player Name</b>\n\n" + descriptions[i] + "\n\nSkilling Notifier • Estimated readiness",
-                telegram.get("text").getAsString());
+            String expectedTelegram = "<b>" + titles[i] + "</b>\n"
+                + (i == 1 ? "" : "<b>Player Name</b>\n") + "\n"
+                + descriptions[i].replace(">", "&gt;") + "\n\nSkilling Notifier";
+            assertEquals(expectedTelegram, telegram.get("text").getAsString());
             assertFalse(telegram.has("timestamp"));
         }
     }
@@ -255,5 +282,10 @@ public class NotificationSenderTest
         assertTrue(message.telegramHtml().contains("<b>&lt;A&amp;B&gt;</b>"));
         assertTrue(message.telegramHtml().contains("Crop: A &lt; B &amp; C"));
         assertTrue(message.telegramHtml().contains("Farming contract ready to check health"));
+        SkillingNotification herbs = SkillingNotification.herbs("<A&B>", herbRun());
+        assertTrue(herbs.telegramHtml().contains("&lt;A&amp;B&gt; your herbs are ready to harvest"));
+        assertTrue(herbs.telegramHtml().contains("Ardougne &gt; Guam"));
+        assertFalse(herbs.telegramHtml().contains("10548"));
+        assertFalse(herbs.telegramHtml().contains("Estimated readiness"));
     }
 }

@@ -33,9 +33,13 @@ final class SkillingNotification
             crop, 0x2ECC71, "Seed_pack.png");
     }
 
-    static SkillingNotification herbs(String player)
+    static SkillingNotification herbs(String player, HerbRunTimer.Run run)
     {
-        return new SkillingNotification("🌿 Herb run", player, "Herbs are ready to harvest", null,
+        String patches = run.notificationPatches();
+        String message = player + " your herbs are ready to harvest"
+            + (patches.isEmpty() ? "" : "\n\n" + patches);
+        // Herb runs show the player in the sentence rather than as an embed author.
+        return new SkillingNotification("🌿 Herb Run", null, message, null,
             0x196F3D, "Ranarr_weed.png");
     }
 
@@ -61,13 +65,14 @@ final class SkillingNotification
             author.addProperty("name", player);
             embed.add("author", author);
         }
-        embed.addProperty("description", message + (crop == null ? "" : "\n\nCrop: " + crop));
+        embed.addProperty("description", ("Ranarr_weed.png".equals(icon) ? "\n" : "")
+            + message + (crop == null ? "" : "\n\nCrop: " + crop));
         embed.addProperty("color", color);
         JsonObject thumbnail = new JsonObject();
         thumbnail.addProperty("url", icon == null ? ICON_BASE + ItemID.DIBBER + ".png" : "attachment://" + icon);
         embed.add("thumbnail", thumbnail);
         JsonObject footer = new JsonObject();
-        footer.addProperty("text", icon == null ? NAME : NAME + " • Estimated readiness");
+        footer.addProperty("text", NAME);
         embed.add("footer", footer);
         embed.addProperty("timestamp", timestamp.toString());
         return embed;
@@ -77,7 +82,7 @@ final class SkillingNotification
     {
         return "<b>" + html(heading) + "</b>\n"
             + (player == null ? "" : "<b>" + html(player) + "</b>\n")
-            + "\n" + html(message) + (crop == null ? "" : "\n\nCrop: " + html(crop)) + "\n\n" + NAME + (icon == null ? "" : " • Estimated readiness");
+            + "\n" + html(message) + (crop == null ? "" : "\n\nCrop: " + html(crop)) + "\n\n" + NAME;
     }
 
     private static String html(String value)
