@@ -76,6 +76,90 @@ final class DeliveryLedger
         }
     }
 
+    private String herbStateKey(String profile, String patch)
+    {
+        return profile + ".herb.state." + patch;
+    }
+
+    private String herbReceiptKey(String profile, Channel channel, String patch)
+    {
+        return profile + ".herb." + channel.name() + "." + patch;
+    }
+
+    // Persist planting identity rather than the observation timestamp: Time Tracking
+    // refreshes observations even when a patch has not changed.
+    boolean observeHerb(String profile, HerbRunTimer.Observation patch)
+    {
+        String key = herbStateKey(profile, patch.patch);
+        String previous = data.getProperty(key);
+        String[] parts = previous == null ? new String[0] : previous.split(":", -1);
+        long cycle = patch.observedAt;
+        boolean newCycle = true;
+        if (parts.length == 4)
+        {
+            try
+            {
+                long lastSeen = Long.parseLong(parts[3]);
+                if (patch.observedAt < lastSeen)
+                {
+                    return false;
+                }
+                int previousItem = Integer.parseInt(parts[0]);
+                int previousProgress = Integer.parseInt(parts[1]);
+                if (patch.item == previousItem && patch.progress >= previousProgress)
+                {
+                    cycle = Long.parseLong(parts[2]);
+                    newCycle = false;
+                }
+            }
+            catch (NumberFormatException ignored)
+            {
+                // Recover a malformed local record as a new cycle.
+            }
+        }
+        if (newCycle)
+        {
+            for (Channel channel : Channel.values())
+            {
+                data.remove(herbReceiptKey(profile, channel, patch.patch));
+            }
+        }
+        String next = patch.item + ":" + patch.progress + ":" + cycle + ":" + patch.observedAt;
+        if (next.equals(previous) && !newCycle)
+        {
+            return false;
+        }
+        data.setProperty(key, next);
+        return true;
+    }
+
+    private String herbCycle(String profile, HerbRunTimer.Observation patch)
+    {
+        String state = data.getProperty(herbStateKey(profile, patch.patch), "");
+        String[] parts = state.split(":", -1);
+        return parts.length == 4 ? parts[0] + ":" + parts[2] : null;
+    }
+
+    boolean herbsDelivered(String profile, Channel channel, HerbRunTimer.Run run)
+    {
+        return run.planted.stream().allMatch(patch -> {
+            String cycle = herbCycle(profile, patch);
+            return cycle != null && cycle.equals(data.getProperty(herbReceiptKey(profile, channel, patch.patch)));
+        });
+    }
+
+    void markHerbsDelivered(String profile, Channel channel, HerbRunTimer.Run run)
+    {
+        for (HerbRunTimer.Observation patch : run.planted)
+        {
+            String cycle = herbCycle(profile, patch);
+            if (cycle != null)
+            {
+                data.setProperty(herbReceiptKey(profile, channel, patch.patch), cycle);
+            }
+        }
+    }
+
     String trackedProfile()
     {
         return data.getProperty("trackedProfile");

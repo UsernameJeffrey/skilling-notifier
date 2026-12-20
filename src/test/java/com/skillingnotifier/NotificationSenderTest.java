@@ -1,6 +1,9 @@
 package com.skillingnotifier;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.time.Instant;
+import net.runelite.api.gameval.ItemID;
 import java.io.IOException;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -52,31 +55,33 @@ public class NotificationSenderTest
             chain.request().body().writeTo(buffer);
             String body = buffer.readUtf8();
             assertTrue(body.contains("allowed_mentions"));
-            assertTrue(body.contains("test message"));
+            assertTrue(body.contains("Your notification channel is working."));
+            assertTrue(body.contains("embeds"));
+            assertFalse(body.contains("\"content\""));
             assertFalse(body.contains("dummy_token"));
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(204).message("Mock").body(ResponseBody.create(null, "")).build();
         }).build();
         NotificationSender notifier = new NotificationSender(client, new Gson());
-        assertTrue(notifier.send(DISCORD, credentials, "test message").success);
+        assertTrue(notifier.send(DISCORD, credentials, SkillingNotification.test()).success);
     }
 
     @Test
     public void telegramRequiresConfirmedSuccess()
     {
-        assertTrue(sender(200, "{\"ok\":true}").send(TELEGRAM, credentials, "test").success);
-        assertFalse(sender(200, "{\"ok\":false}").send(TELEGRAM, credentials, "test").success);
-        assertFalse(sender(200, "invalid response").send(TELEGRAM, credentials, "test").success);
+        assertTrue(sender(200, "{\"ok\":true}").send(TELEGRAM, credentials, SkillingNotification.test()).success);
+        assertFalse(sender(200, "{\"ok\":false}").send(TELEGRAM, credentials, SkillingNotification.test()).success);
+        assertFalse(sender(200, "invalid response").send(TELEGRAM, credentials, SkillingNotification.test()).success);
     }
 
     @Test
     public void throttlingAndServerErrorsAreRetriedWithoutReportingSuccess()
     {
-        NotificationSender.Result limited = sender(429, "{}").send(DISCORD, credentials, "test");
+        NotificationSender.Result limited = sender(429, "{}").send(DISCORD, credentials, SkillingNotification.test());
         assertFalse(limited.success);
         assertEquals(90, limited.retrySeconds);
-        assertFalse(sender(500, "{}").send(TELEGRAM, credentials, "test").success);
-        assertEquals(300, sender(401, "{}").send(DISCORD, credentials, "test").retrySeconds);
+        assertFalse(sender(500, "{}").send(TELEGRAM, credentials, SkillingNotification.test()).success);
+        assertEquals(300, sender(401, "{}").send(DISCORD, credentials, SkillingNotification.test()).retrySeconds);
     }
 
     @Test
@@ -86,7 +91,7 @@ public class NotificationSenderTest
             throw new IOException("error with " + chain.request().url());
         }).build();
         NotificationSender notifier = new NotificationSender(client, new Gson());
-        NotificationSender.Result result = notifier.send(DISCORD, credentials, "test");
+        NotificationSender.Result result = notifier.send(DISCORD, credentials, SkillingNotification.test());
         assertFalse(result.success);
         assertFalse(result.status.contains("dummy_token"));
     }
@@ -95,9 +100,9 @@ public class NotificationSenderTest
     public void missingCredentialsAndShutdownDoNotSend()
     {
         NotificationSender notifier = sender(204, "");
-        assertFalse(notifier.send(DISCORD, new NotificationCredentials("", "", ""), "test").success);
+        assertFalse(notifier.send(DISCORD, new NotificationCredentials("", "", ""), SkillingNotification.test()).success);
         notifier.close();
-        assertFalse(notifier.send(DISCORD, credentials, "test").success);
+        assertFalse(notifier.send(DISCORD, credentials, SkillingNotification.test()).success);
     }
 
     @Test
@@ -178,10 +183,53 @@ public class NotificationSenderTest
             throw new AssertionError();
         }).build();
         NotificationSender notifier = new NotificationSender(client, new Gson());
-        assertFalse(notifier.send(DISCORD, credentials, "old account", () -> false).success);
+        assertFalse(notifier.send(DISCORD, credentials, SkillingNotification.herbs("Old account"), () -> false).success);
         java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
         // Profile changed after validation, but before starting the HTTP call.
-        assertFalse(notifier.send(TELEGRAM, credentials, "old account", () -> checks.getAndIncrement() == 0).success);
+        assertFalse(notifier.send(TELEGRAM, credentials, SkillingNotification.herbs("Old account"), () -> checks.getAndIncrement() == 0).success);
     }
 
+    @Test
+    public void richNotificationsHaveExpectedFieldsAndNoPrivateProfileData()
+    {
+        NotificationSender notifier = sender(204, "");
+        SkillingNotification[] notifications = {
+            SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false),
+            SkillingNotification.herbs("Player Name"), SkillingNotification.birdhouses("Player Name")
+        };
+        String[] titles = {"🟢 Farming contract", "🌿 Herb run", "🟠 Bird houses"};
+        String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Herbs are ready to harvest", "Bird houses are ready to check"};
+        int[] colors = {0x2ECC71, 0x196F3D, 0xE67E22};
+        int[] icons = {ItemID.LANTADYME, ItemID.GUAM_LEAF, ItemID.BIRDHOUSE_NORMAL};
+        for (int i = 0; i < notifications.length; i++)
+        {
+            JsonObject discord = notifier.payload(DISCORD, credentials, notifications[i]);
+            assertFalse(discord.has("content"));
+            assertEquals(0, discord.getAsJsonObject("allowed_mentions").getAsJsonArray("parse").size());
+            JsonObject embed = discord.getAsJsonArray("embeds").get(0).getAsJsonObject();
+            assertEquals(titles[i], embed.get("title").getAsString());
+            assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
+            assertEquals(descriptions[i], embed.get("description").getAsString());
+            assertEquals(colors[i], embed.get("color").getAsInt());
+            assertEquals("https://static.runelite.net/cache/item/icon/" + icons[i] + ".png",
+                embed.getAsJsonObject("thumbnail").get("url").getAsString());
+            assertEquals("Skilling Notifier", embed.getAsJsonObject("footer").get("text").getAsString());
+            assertNotNull(Instant.parse(embed.get("timestamp").getAsString()));
+            assertFalse(embed.has("image"));
+            JsonObject telegram = notifier.payload(TELEGRAM, credentials, notifications[i]);
+            assertEquals("HTML", telegram.get("parse_mode").getAsString());
+            assertEquals("<b>" + titles[i] + "</b>\n<b>Player Name</b>\n\n" + descriptions[i] + "\n\nSkilling Notifier",
+                telegram.get("text").getAsString());
+            assertFalse(telegram.has("timestamp"));
+        }
+    }
+
+    @Test
+    public void htmlEscapesNamesAndCropAndHealthChecksAreAccurate()
+    {
+        SkillingNotification message = SkillingNotification.contract("<A&B>", "A < B & C", ItemID.MAPLE_LOGS, true);
+        assertTrue(message.telegramHtml().contains("<b>&lt;A&amp;B&gt;</b>"));
+        assertTrue(message.telegramHtml().contains("Crop: A &lt; B &amp; C"));
+        assertTrue(message.telegramHtml().contains("Farming contract ready to check health"));
+    }
 }

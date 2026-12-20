@@ -22,7 +22,7 @@ public class ContractTimerTest
             for (int value = 0; value < 256; value++)
             {
                 ContractCatalog.State state = catalog.state(patch, value);
-                if (state != null && "GROWING".equals(state.phase))
+                if (state != null && state.contractType > 0 && "GROWING".equals(state.phase))
                 {
                     assertNotNull(catalog.contract(state.itemId));
                     contracts.add(state.contractType);

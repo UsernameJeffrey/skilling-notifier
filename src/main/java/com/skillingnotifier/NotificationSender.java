@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import okhttp3.Call;
@@ -56,12 +57,14 @@ final class NotificationSender
         }
     }
 
-    JsonObject payload(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message)
+    JsonObject payload(DeliveryLedger.Channel channel, NotificationCredentials credentials, SkillingNotification message)
     {
         JsonObject body = new JsonObject();
         if (channel == DeliveryLedger.Channel.DISCORD)
         {
-            body.addProperty("content", message);
+            JsonArray embeds = new JsonArray();
+            embeds.add(message.discordEmbed(Instant.now()));
+            body.add("embeds", embeds);
             JsonObject mentions = new JsonObject();
             mentions.add("parse", new JsonArray());
             body.add("allowed_mentions", mentions);
@@ -69,7 +72,8 @@ final class NotificationSender
         else
         {
             body.addProperty("chat_id", credentials.chatId);
-            body.addProperty("text", message);
+            body.addProperty("text", message.telegramHtml());
+            body.addProperty("parse_mode", "HTML");
         }
         return body;
     }
@@ -80,15 +84,15 @@ final class NotificationSender
         {
             return new Result(false, "Enable notifications for this service first", 0);
         }
-        return send(channel, credentials, "Skilling Notifier: test notification. Your notification channel is working.");
+        return send(channel, credentials, SkillingNotification.test());
     }
 
-    Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message)
+    Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, SkillingNotification message)
     {
         return send(channel, credentials, message, () -> true);
     }
 
-    Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message, BooleanSupplier permitted)
+    Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, SkillingNotification message, BooleanSupplier permitted)
     {
         if (!permitted.getAsBoolean())
         {
