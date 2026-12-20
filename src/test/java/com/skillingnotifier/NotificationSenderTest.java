@@ -247,16 +247,16 @@ public class NotificationSenderTest
     }
 
 
-    private static HerbRunTimer.Run herbRun()
+    private static FarmRunTimer.Run herbRun()
     {
         ContractCatalog catalog = new ContractCatalog();
-        HerbRunTimer timer = new HerbRunTimer(catalog, new ContractTimer(catalog));
+        FarmRunTimer timer = new FarmRunTimer(catalog, new ContractTimer(catalog));
         return timer.run(patch -> {
-            if (HerbRunTimer.PATCHES.get(0).equals(patch))
+            if (FarmRunTimer.PATCHES.get(0).equals(patch))
             {
                 return "8:120000";
             }
-            if (HerbRunTimer.PATCHES.get(1).equals(patch))
+            if (FarmRunTimer.PATCHES.get(1).equals(patch))
             {
                 return "36:120000";
             }
@@ -359,5 +359,45 @@ public class NotificationSenderTest
         assertTrue(herbs.telegramHtml().contains("Ardougne &gt; Guam"));
         assertFalse(herbs.telegramHtml().contains("10548"));
         assertFalse(herbs.telegramHtml().contains("Estimated readiness"));
+    }
+    @Test
+    public void earlyNewFarmNotificationPostsValidJsonToBothChannels()
+    {
+        ContractCatalog catalog = new ContractCatalog();
+        FarmRunTimer timer = new FarmRunTimer(catalog, new ContractTimer(catalog));
+        String key = FarmRunTimer.patches(FarmType.SEAWEED).get(0);
+        FarmRunTimer.Run run = timer.run(FarmType.SEAWEED, patch -> patch.equals(key) ? "4:120000" : null, 120000, null, null);
+        SkillingNotification message = SkillingNotification.farm("Player Name", run).early(run.readyAt - 600, run.readyAt);
+        NotificationCredentials withMention = new NotificationCredentials(credentials.webhook, credentials.botToken,
+            credentials.chatId, "123456789012345678");
+        java.util.List<String> hosts = new java.util.ArrayList<>();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            String host = chain.request().url().host();
+            hosts.add(host);
+            assertTrue(chain.request().body().contentType().toString().startsWith("application/json"));
+            Buffer buffer = new Buffer();
+            chain.request().body().writeTo(buffer);
+            JsonObject data = new Gson().fromJson(buffer.readUtf8(), JsonObject.class);
+            boolean telegram = "api.telegram.org".equals(host);
+            if (telegram)
+            {
+                assertEquals("HTML", data.get("parse_mode").getAsString());
+                assertTrue(data.get("text").getAsString().contains("Estimated ready in 10 minutes"));
+            }
+            else
+            {
+                assertEquals("<@123456789012345678>", data.get("content").getAsString());
+                assertFalse(data.has("attachments"));
+                JsonObject embed = data.getAsJsonArray("embeds").get(0).getAsJsonObject();
+                assertTrue(embed.get("description").getAsString().contains("Estimated ready in 10 minutes"));
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(telegram ? 200 : 204).message("Mock")
+                .body(ResponseBody.create(MediaType.parse("application/json"), telegram ? "{\"ok\":true}" : "")).build();
+        }).build();
+        NotificationSender notifier = new NotificationSender(client, new Gson());
+        assertTrue(notifier.send(DISCORD, withMention, message).success);
+        assertTrue(notifier.send(TELEGRAM, withMention, message).success);
+        assertEquals(java.util.Arrays.asList("discord.com", "api.telegram.org"), hosts);
     }
 }

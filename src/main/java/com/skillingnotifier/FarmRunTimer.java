@@ -6,45 +6,31 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import net.runelite.api.gameval.VarbitID;
 
-/** Standard herb patches in RuneLite's pinned Time Tracking FarmingWorld. */
-final class HerbRunTimer
+/** Standard farming patches in RuneLite's pinned Time Tracking FarmingWorld. */
+final class FarmRunTimer
 {
-    private static final Map<String, String> PATCH_NAMES;
-    static final List<String> PATCHES;
+    static final List<String> PATCHES = patches(FarmType.HERB);
     private static final DateTimeFormatter LOCAL_TIME = DateTimeFormatter.ofPattern("dd-MM HH:mm");
 
-    static
+    static List<String> patches(FarmType type)
     {
-        Map<String, String> names = new LinkedHashMap<>();
-        names.put(key(10548, VarbitID.FARMING_TRANSMIT_D), "Ardougne");
-        names.put(key(11062, VarbitID.FARMING_TRANSMIT_D), "Catherby");
-        names.put(key(6192, VarbitID.FARMING_TRANSMIT_D), "Civitas illa Fortis");
-        names.put(key(12083, VarbitID.FARMING_TRANSMIT_D), "Falador");
-        names.put(key(15148, VarbitID.FARMING_TRANSMIT_B), "Harmony Island");
-        names.put(key(6967, VarbitID.FARMING_TRANSMIT_D), "Kourend");
-        names.put(key(14391, VarbitID.FARMING_TRANSMIT_D), "Morytania");
-        names.put(key(11321, VarbitID.FARMING_TRANSMIT_A), "Troll Stronghold");
-        names.put(key(11325, VarbitID.FARMING_TRANSMIT_A), "Weiss");
-        names.put(key(4922, VarbitID.FARMING_TRANSMIT_E), "Farming Guild");
-        PATCH_NAMES = Collections.unmodifiableMap(names);
-        PATCHES = List.copyOf(names.keySet());
+        List<String> result = new ArrayList<>();
+        FarmPatchLocations.PATCHES.forEach((key, patch) -> {
+            if (patch.type == type)
+            {
+                result.add(key);
+            }
+        });
+        return Collections.unmodifiableList(result);
     }
 
     private static String readyText(long readyAt, long now, ZoneId zone)
     {
         return readyAt <= now ? "Estimated ready"
             : "Done at " + LOCAL_TIME.withZone(zone).format(Instant.ofEpochSecond(readyAt)) + " (estimated)";
-    }
-
-    private static String key(int region, int varbit)
-    {
-        return region + "." + varbit;
     }
 
     static final class Observation
@@ -74,12 +60,19 @@ final class HerbRunTimer
 
     static final class Run
     {
+        final FarmType type;
         final List<Observation> observations;
         final List<Observation> planted;
         final long readyAt;
 
         Run(List<Observation> observations)
         {
+            this(FarmType.HERB, observations);
+        }
+
+        Run(FarmType type, List<Observation> observations)
+        {
+            this.type = type;
             this.observations = Collections.unmodifiableList(observations);
             List<Observation> healthy = new ArrayList<>();
             long latest = 0;
@@ -109,7 +102,7 @@ final class HerbRunTimer
                 {
                     result.append('\n');
                 }
-                result.append(PATCH_NAMES.get(patch.patch)).append(" > ").append(patch.crop);
+                result.append(FarmPatchLocations.PATCHES.get(patch.patch).name).append(" > ").append(patch.crop);
             }
             return result.toString();
         }
@@ -118,12 +111,12 @@ final class HerbRunTimer
         {
             if (planted.isEmpty())
             {
-                return "Herb run: No healthy planted herbs recorded\n";
+                return type.label + ": No healthy planted " + type.subject + " recorded\n";
             }
-            StringBuilder result = new StringBuilder("Herb run: ").append(readyText(readyAt, now, zone)).append('\n');
+            StringBuilder result = new StringBuilder(type.label + ": ").append(readyText(readyAt, now, zone)).append('\n');
             for (Observation patch : planted)
             {
-                result.append("  ").append(PATCH_NAMES.get(patch.patch)).append(" - ").append(patch.crop)
+                result.append("  ").append(FarmPatchLocations.PATCHES.get(patch.patch).name).append(" - ").append(patch.crop)
                     .append(": ").append(readyText(patch.readyAt, now, zone)).append('\n');
             }
             return result.toString();
@@ -133,7 +126,7 @@ final class HerbRunTimer
     private final ContractCatalog catalog;
     private final ContractTimer timer;
 
-    HerbRunTimer(ContractCatalog catalog, ContractTimer timer)
+    FarmRunTimer(ContractCatalog catalog, ContractTimer timer)
     {
         this.catalog = catalog;
         this.timer = timer;
@@ -158,14 +151,20 @@ final class HerbRunTimer
             {
                 return Optional.empty();
             }
-            ContractCatalog.State state = catalog.state("HERB", value);
+            FarmPatchLocations.Patch location = FarmPatchLocations.PATCHES.get(patch);
+            if (location == null)
+            {
+                return Optional.empty();
+            }
+            String implementation = location.type.name();
+            ContractCatalog.State state = catalog.state(implementation, value);
             if (state == null || "DEAD".equals(state.phase) || "EMPTY".equals(state.phase))
             {
                 return Optional.of(new Observation(patch, time, 0, 0, -1, null));
             }
             // Harvesting changes the number of lives, not the planting cycle.
             int progress = "HARVESTABLE".equals(state.phase) ? Integer.MAX_VALUE : state.stage;
-            Optional<ContractTimer.Prediction> prediction = timer.predict(state.itemId, "HERB", saved, now, precision, offset);
+            Optional<ContractTimer.Prediction> prediction = timer.predict(state.itemId, implementation, saved, now, precision, offset);
             return Optional.of(new Observation(patch, time, state.itemId, progress,
                 prediction.isPresent() ? prediction.get().readyAt : -1, state.name));
         }
@@ -177,11 +176,16 @@ final class HerbRunTimer
 
     Run run(Function<String, String> read, long now, Integer precision, Integer offset)
     {
+        return run(FarmType.HERB, read, now, precision, offset);
+    }
+
+    Run run(FarmType type, Function<String, String> read, long now, Integer precision, Integer offset)
+    {
         List<Observation> observations = new ArrayList<>();
-        for (String patch : PATCHES)
+        for (String patch : patches(type))
         {
             parse(patch, read.apply(patch), now, precision, offset).ifPresent(observations::add);
         }
-        return new Run(observations);
+        return new Run(type, observations);
     }
 }

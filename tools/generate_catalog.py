@@ -80,9 +80,17 @@ def main():
     public static void main(String[] args) {
         System.out.println("# RuneLite 1.13.10; patch, value, item, contract, name, state, stage, stages, tickMinutes, healthCheck");
         for (PatchImplementation patch : PatchImplementation.values()) {
+            switch (patch) {
+                case HERB: case TREE: case FRUIT_TREE: case HARDWOOD_TREE: case SEAWEED:
+                case CACTUS: case CALQUAT: case CRYSTAL_TREE: case CELASTRUS: case REDWOOD:
+                case HOPS: case FLOWER: case ALLOTMENT: case BUSH: case MUSHROOM: case BELLADONNA: break;
+                default: continue;
+            }
             for (int value = 0; value < 256; value++) {
                 PatchState s = patch.forVarbitValue(value);
-                if (s == null || (s.getProduce().getContractVarbitValue() <= 0 && s.getProduce() != Produce.HUASCA)) continue;
+                if (s == null || (s.getProduce().getContractVarbitValue() <= 0
+                    && (s.getProduce().getPatchImplementation() != patch || s.getProduce() == Produce.ANYHERB
+                        || s.getProduce() == Produce.GOUTWEED))) continue;
                 Produce p = s.getProduce();
                 System.out.printf("%s\\t%d\\t%d\\t%d\\t%s\\t%s\\t%d\\t%d\\t%d\\t%b%n",
                     patch.name(), value, p.getItemID(), p.getContractVarbitValue(),
