@@ -1,6 +1,5 @@
 package com.skillingnotifier;
 
-import java.util.Properties;
 import java.util.regex.Pattern;
 import okhttp3.HttpUrl;
 
@@ -15,24 +14,19 @@ final class NotificationCredentials
 
     NotificationCredentials(String webhook, String botToken, String chatId)
     {
-        this.webhook = webhook.trim();
-        this.botToken = botToken.trim();
-        this.chatId = chatId.trim();
+        this.webhook = trim(webhook);
+        this.botToken = trim(botToken);
+        this.chatId = trim(chatId);
     }
 
-    static NotificationCredentials from(Properties properties)
+    private static String trim(String value)
     {
-        return new NotificationCredentials(properties.getProperty("discordWebhook", ""),
-            properties.getProperty("telegramBotToken", ""), properties.getProperty("telegramChatId", ""));
+        return value == null ? "" : value.trim();
     }
 
-    Properties properties()
+    static NotificationCredentials fromConfig(SkillingNotifierConfig config)
     {
-        Properties properties = new Properties();
-        properties.setProperty("discordWebhook", webhook);
-        properties.setProperty("telegramBotToken", botToken);
-        properties.setProperty("telegramChatId", chatId);
-        return properties;
+        return new NotificationCredentials(config.discordWebhook(), config.telegramBotToken(), config.telegramChatId());
     }
 
     HttpUrl discordUrl()
@@ -58,16 +52,4 @@ final class NotificationCredentials
             .addPathSegment("bot" + botToken).addPathSegment("sendMessage").build();
     }
 
-    String validate()
-    {
-        if (!webhook.isEmpty() && discordUrl() == null)
-        {
-            return "Enter a valid Discord HTTPS webhook URL from discord.com.";
-        }
-        if ((!botToken.isEmpty() || !chatId.isEmpty()) && telegramUrl() == null)
-        {
-            return "Enter a valid Telegram bot token and numeric chat ID, or leave both blank.";
-        }
-        return null;
-    }
 }

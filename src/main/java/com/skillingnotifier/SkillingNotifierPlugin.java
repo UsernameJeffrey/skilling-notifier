@@ -2,7 +2,6 @@ package com.skillingnotifier;
 
 import com.google.gson.Gson;
 import com.google.inject.Provides;
-import java.awt.GridLayout;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
@@ -14,13 +13,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -48,7 +43,6 @@ public class SkillingNotifierPlugin extends Plugin
 {
     private static final Logger LOG = LoggerFactory.getLogger(SkillingNotifierPlugin.class);
     private static final String TRACKING = TimeTrackingConfig.CONFIG_GROUP;
-    private static final String CREDENTIALS_FILE = "credentials.properties";
     private static final String DELIVERY_FILE = "delivery.properties";
     private static final int FARMING_GUILD = 4922;
     private static final int[] BIRD_LOCATIONS = {VarPlayerID.BIRDHOUSE_TRANSMIT_A, VarPlayerID.BIRDHOUSE_TRANSMIT_B,
@@ -107,7 +101,6 @@ public class SkillingNotifierPlugin extends Plugin
         private ContractCatalog catalog;
         private ContractTimer contractTimer;
         private DeliveryLedger ledger;
-        private NotificationCredentials credentials;
         private boolean ledgerDirty;
         private final Map<String, Long> retries = new HashMap<>();
 
@@ -137,7 +130,6 @@ public class SkillingNotifierPlugin extends Plugin
                         store = new LocalStore(getPluginDirectory());
                         catalog = new ContractCatalog();
                         contractTimer = new ContractTimer(catalog);
-                        credentials = NotificationCredentials.from(store.load(CREDENTIALS_FILE));
                         ledger = new DeliveryLedger(store.load(DELIVERY_FILE));
                     }
                     ledgerDirty = false;
@@ -209,22 +201,22 @@ public class SkillingNotifierPlugin extends Plugin
                 return;
             }
             String key = event.getKey();
-            if (("openSettings".equals(key) || "sendTest".equals(key) || "showStatus".equals(key))
+            if (("sendDiscordTest".equals(key) || "sendTelegramTest".equals(key) || "showStatus".equals(key))
                 && Boolean.parseBoolean(event.getNewValue()))
             {
                 configManager.setConfiguration(SkillingNotifierConfig.GROUP, key, false);
                 submit(() -> {
-                    if (ledger == null)
+                    if ("sendDiscordTest".equals(key))
+                    {
+                        sendTest(DeliveryLedger.Channel.DISCORD);
+                    }
+                    else if ("sendTelegramTest".equals(key))
+                    {
+                        sendTest(DeliveryLedger.Channel.TELEGRAM);
+                    }
+                    else if (ledger == null)
                     {
                         dialog("Skilling Notifier could not load its local data. Check the RuneLite log.");
-                    }
-                    else if ("openSettings".equals(key))
-                    {
-                        openSettings();
-                    }
-                    else if ("sendTest".equals(key))
-                    {
-                        sendTest();
                     }
                     else
                     {
@@ -232,7 +224,8 @@ public class SkillingNotifierPlugin extends Plugin
                     }
                 });
             }
-            else if ("discordNotifications".equals(key) || "telegramNotifications".equals(key))
+            else if ("discordNotifications".equals(key) || "telegramNotifications".equals(key)
+                || "discordWebhook".equals(key) || "telegramBotToken".equals(key) || "telegramChatId".equals(key))
             {
                 submit(retries::clear);
             }
@@ -478,11 +471,11 @@ public class SkillingNotifierPlugin extends Plugin
         private boolean deliver(DeliveryLedger.Channel channel, String retryKey, String message, long now)
         {
             NotificationSender current = sender;
-            if (!active() || current == null || Thread.currentThread().isInterrupted())
+            if (!active() || current == null || Thread.currentThread().isInterrupted() || !enabled(channel))
             {
                 return false;
             }
-            NotificationSender.Result result = current.send(channel, credentials, message);
+            NotificationSender.Result result = current.send(channel, NotificationCredentials.fromConfig(config), message);
             if (result.success && active())
             {
                 retries.remove(retryKey);
@@ -521,76 +514,15 @@ public class SkillingNotifierPlugin extends Plugin
             }
         }
 
-        private void openSettings()
+        private void sendTest(DeliveryLedger.Channel channel)
         {
-            NotificationCredentials existing = credentials;
-            SwingUtilities.invokeLater(() -> {
-                if (!active())
-                {
-                    return;
-                }
-                JPasswordField webhook = new JPasswordField(existing.webhook, 35);
-                JPasswordField token = new JPasswordField(existing.botToken, 35);
-                JTextField chat = new JTextField(existing.chatId, 35);
-                JPanel fields = new JPanel(new GridLayout(0, 1, 0, 5));
-                fields.add(new JLabel("Discord webhook URL (discord.com)"));
-                fields.add(webhook);
-                fields.add(new JLabel("Telegram bot token"));
-                fields.add(token);
-                fields.add(new JLabel("Telegram chat ID"));
-                fields.add(chat);
-                fields.add(new JLabel("Credentials stay in the local RuneLite plugin data folder."));
-                while (JOptionPane.showConfirmDialog(null, fields, "Skilling Notifier settings",
-                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION)
-                {
-                    NotificationCredentials edited = new NotificationCredentials(new String(webhook.getPassword()),
-                        new String(token.getPassword()), chat.getText());
-                    String error = edited.validate();
-                    if (error != null)
-                    {
-                        JOptionPane.showMessageDialog(null, error, "Invalid settings", JOptionPane.WARNING_MESSAGE);
-                        continue;
-                    }
-                    submit(() -> {
-                        try
-                        {
-                            synchronized (storageLock)
-                            {
-                                if (!active())
-                                {
-                                    return;
-                                }
-                                store.save(CREDENTIALS_FILE, edited.properties());
-                                credentials = edited;
-                            }
-                            retries.clear();
-                            dialog("Settings saved locally. Enable Discord and/or Telegram to receive notifications.");
-                        }
-                        catch (IOException | RuntimeException e)
-                        {
-                            dialog("Could not save credentials. Your previous settings remain active.");
-                        }
-                    });
-                    break;
-                }
-                webhook.setText("");
-                token.setText("");
-            });
-        }
-
-        private void sendTest()
-        {
-            StringBuilder result = new StringBuilder();
-            for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
+            NotificationSender current = sender;
+            if (!active() || current == null || Thread.currentThread().isInterrupted())
             {
-                if (enabled(channel))
-                {
-                    NotificationSender.Result delivery = sender.send(channel, credentials,
-                        "Skilling Notifier: test notification. Your notification channel is working.");
-                    result.append(channel).append(": ").append(delivery.status).append('\n');
-                }
+                return;
             }
-            dialog(result.length() == 0 ? "Enable Discord and/or Telegram first." : result.toString());
+            NotificationSender.Result result = current.sendTest(channel, NotificationCredentials.fromConfig(config), enabled(channel));
+            dialog((channel == DeliveryLedger.Channel.DISCORD ? "Discord" : "Telegram") + ": " + result.status);
         }
 
         private void showStatus()

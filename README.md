@@ -36,10 +36,9 @@ You need permission to manage webhooks. See the [Discord webhook guide](https://
 ### Configure Discord in RuneLite
 
 1. Open the **Skilling Notifier** settings.
-2. Tick **Configure Discord / Telegram**.
-3. Paste your webhook URL into **Discord webhook URL (discord.com)** and click **OK**.
-4. Enable **Discord notifications**.
-5. Tick **Send test notification** to check that a message arrives in your Discord channel.
+2. Open the **Discord** section and paste your webhook URL into **Webhook URL**.
+3. Enable **Discord notifications**.
+4. Tick **Send test message** to check that a message arrives in your Discord channel.
 
 Keep your webhook URL private. Anyone with the URL can use it to post messages through that webhook.
 
@@ -74,10 +73,9 @@ Alternatively, use your own bot and Telegram's official [getUpdates](https://cor
 ### Configure Telegram in RuneLite
 
 1. Open the **Skilling Notifier** settings.
-2. Tick **Configure Discord / Telegram**.
-3. Enter your **Telegram bot token** and **Telegram chat ID**, then click **OK**.
-4. Enable **Telegram notifications**.
-5. Tick **Send test notification** to confirm that your Telegram bot sends a message.
+2. Open the **Telegram** section and enter your **Bot Token** and **Chat ID**.
+3. Enable **Telegram notifications**.
+4. Tick **Send test message** to confirm that your Telegram bot sends a message.
 
 ## Notification settings
 
@@ -87,11 +85,14 @@ Alternatively, use your own bot and Telegram's official [getUpdates](https://cor
 | Notify when bird houses ready | Enable grouped bird house run notifications. |
 | Discord notifications | Send enabled alerts to your Discord webhook. |
 | Telegram notifications | Send enabled alerts to your Telegram bot. |
-| Configure Discord / Telegram | Open the local credentials dialog to update your settings. |
-| Send test notification | Send a test message to each enabled service and show the result. |
+| Webhook URL | Set your Discord webhook URL. |
+| Bot Token / Chat ID | Configure your Telegram bot and destination. |
+| Send test message | Test only the selected, enabled notification service. |
 | Show tracked timers | Check estimated readiness and match local profile labels to your accounts. |
 
 Discord and Telegram are both disabled by default. You can enable either service independently.
+
+If upgrading from a version that used a separate credentials dialog, enter your credentials again. Previously stored local credentials are not copied into synchronized settings.
 
 ## Example notifications
 
@@ -115,7 +116,7 @@ All 4 tracked seeded bird houses are ready to dismantle.
 
 ## Troubleshooting
 
-- **No notifications?** Keep RuneLite open, enable Time Tracking and an alert/service, and use **Send test notification**.
+- **No notifications?** Keep RuneLite open, enable Time Tracking and an alert/service, and use **Send test message** for the selected service.
 - **Discord test fails?** Make sure the webhook still exists and the complete URL starts with `https://discord.com/api/`.
 - **Telegram test fails?** Check the bot token and numeric chat ID. Start a conversation with your own bot first, or check its permission to send messages in the target group.
 - **Contract missing?** Visit the Farming Guild and check the matching crop in Time Tracking.
@@ -136,8 +137,8 @@ All 4 tracked seeded bird houses are ready to dismantle.
 - Alerts are sent directly over HTTPS to Discord (`discord.com`) or Telegram (`api.telegram.org`). No server operated by the plugin author or other intermediary is used. Both services are disabled by default; the plugin only contacts a service after you enable it.
 - **Why does RuneLite show an IP address warning?** The receiving service can see the public IP address used for the connection, as with any normal internet request. Skilling Notifier does not actively collect your IP address or include it in notification messages. RuneLite requires a warning when a plugin communicates with external services.
 - The enabled service receives your anonymous profile label, location, crop and next step or bird house count, estimated readiness and the credentials needed for delivery. Test messages contain no OSRS data.
-- Account names and profile identifiers remain local. **Show tracked timers** displays the link between anonymous labels and accounts.
-- Credentials are stored in the local RuneLite plugin data directory, not synced configuration. The file is not encrypted. Protect access to your computer. On/off settings follow RuneLite's normal configuration behavior.
+- Notifications use anonymous profile labels, not RuneScape account names or profile identifiers.
+- The webhook URL, bot token and chat ID use standard RuneLite settings and may be synchronized when profile sync is enabled. Masked fields are not encryption. Do not share configuration exports or debug logs that may contain credentials.
 
 ## Feedback and issues
 

@@ -31,7 +31,8 @@ public class NotificationSenderTest
     @Test
     public void credentialsRestrictDestinationsAndRejectUnsafeUrls()
     {
-        assertNull(credentials.validate());
+        assertNotNull(credentials.discordUrl());
+        assertNotNull(credentials.telegramUrl());
         for (String url : new String[]{"http://discord.com/api/webhooks/1/t", "https://discord.com.evil.example/api/webhooks/1/t",
             "https://discord.com/api/webhooks/1/t?redirect=evil", "https://user@discord.com/api/webhooks/1/t",
             "https://discord.com:8443/api/webhooks/1/t", "https://discord.com/api/webhooks/1/t#evil", "https://discord.com/"})
@@ -98,4 +99,74 @@ public class NotificationSenderTest
         notifier.close();
         assertFalse(notifier.send(DISCORD, credentials, "test").success);
     }
+
+    @Test
+    public void readsNativeSettingsAndAcceptsBlankOrPartialCredentials()
+    {
+        SkillingNotifierConfig config = new SkillingNotifierConfig()
+        {
+            @Override
+            public String discordWebhook()
+            {
+                return "  https://discord.com/api/webhooks/123456/dummy_token  ";
+            }
+
+            @Override
+            public String telegramBotToken()
+            {
+                return "123456:dummy_token";
+            }
+
+            @Override
+            public String telegramChatId()
+            {
+                return " -123456 ";
+            }
+        };
+        NotificationCredentials read = NotificationCredentials.fromConfig(config);
+        assertEquals(credentials.webhook, read.webhook);
+        assertEquals(credentials.botToken, read.botToken);
+        assertEquals(credentials.chatId, read.chatId);
+        assertFalse(config.discordNotifications());
+        assertFalse(config.telegramNotifications());
+        assertFalse(config.sendDiscordTest());
+        assertFalse(config.sendTelegramTest());
+        NotificationCredentials blank = new NotificationCredentials(null, null, null);
+        assertNull(blank.discordUrl());
+        assertNull(blank.telegramUrl());
+        NotificationCredentials discordOnly = new NotificationCredentials(credentials.webhook, "invalid", "");
+        assertNotNull(discordOnly.discordUrl());
+        assertNull(discordOnly.telegramUrl());
+    }
+
+    @Test
+    public void testMessagesOnlyUseTheSelectedEnabledService()
+    {
+        java.util.List<String> hosts = new java.util.ArrayList<>();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            String host = chain.request().url().host();
+            hosts.add(host);
+            Buffer buffer = new Buffer();
+            chain.request().body().writeTo(buffer);
+            String body = buffer.readUtf8();
+            assertTrue(body.contains("Skilling Notifier: test notification."));
+            assertFalse(body.contains("Farming Guild"));
+            assertFalse(body.contains("Fossil Island"));
+            boolean telegram = "api.telegram.org".equals(host);
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(telegram ? 200 : 204).message("Mock")
+                .body(ResponseBody.create(MediaType.parse("application/json"), telegram ? "{\"ok\":true}" : "")).build();
+        }).build();
+        NotificationSender notifier = new NotificationSender(client, new Gson());
+        assertFalse(notifier.sendTest(DISCORD, credentials, false).success);
+        assertFalse(notifier.sendTest(TELEGRAM, credentials, false).success);
+        assertTrue(hosts.isEmpty());
+        assertTrue(notifier.sendTest(DISCORD, credentials, true).success);
+        assertEquals(java.util.Collections.singletonList("discord.com"), hosts);
+        assertTrue(notifier.sendTest(TELEGRAM, credentials, true).success);
+        assertEquals(java.util.Arrays.asList("discord.com", "api.telegram.org"), hosts);
+        assertFalse(notifier.sendTest(TELEGRAM, new NotificationCredentials(credentials.webhook, "", ""), true).success);
+        assertEquals(2, hosts.size());
+    }
+
 }
