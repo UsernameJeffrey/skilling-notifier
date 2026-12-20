@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.io.IOException;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -691,8 +692,7 @@ public class SkillingNotifierPlugin extends Plugin
                 status.append("Contract: ").append(contract == null ? "None / unknown" : contract.name)
                     .append(" - ").append(prediction.isPresent() ? eta(prediction.get().readyAt, now) : "No matching healthy crop recorded").append('\n');
                 HerbRunTimer.Run herbs = predictHerbs(key, now);
-                status.append("Herb run: ").append(herbs.planted.isEmpty() ? "No healthy planted herbs recorded"
-                    : eta(herbs.readyAt, now)).append('\n');
+                status.append(herbs.status(now, ZoneId.systemDefault()));
                 Optional<BirdHouseTimer.Run> houses = predictBirdhouses(key, now);
                 status.append("Bird houses: ").append(houses.isPresent()
                     ? houses.get().seeded.size() + " seeded - " + (houses.get().seeded.isEmpty() ? "No active run" : eta(houses.get().readyAt, now))
@@ -704,8 +704,10 @@ public class SkillingNotifierPlugin extends Plugin
                 {
                     return;
                 }
-                JTextArea content = new JTextArea(status.toString(), 12, 45);
+                JTextArea content = new JTextArea(status.toString(), 15, 52);
                 content.setEditable(false);
+                content.setLineWrap(true);
+                content.setWrapStyleWord(true);
                 JOptionPane.showMessageDialog(null, new JScrollPane(content), "Skilling Notifier status",
                     JOptionPane.INFORMATION_MESSAGE);
             });

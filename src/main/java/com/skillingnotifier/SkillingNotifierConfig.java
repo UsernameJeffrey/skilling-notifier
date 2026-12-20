@@ -87,7 +87,7 @@ public interface SkillingNotifierConfig extends Config
 
     @ConfigItem(keyName = "telegramChatId", name = "Chat ID",
         description = "Enter the numeric Telegram chat ID, including a minus sign for negative group IDs. " + SYNC_WARNING,
-        position = 2, section = TELEGRAM)
+        secret = true, position = 2, section = TELEGRAM)
     default String telegramChatId()
     {
         return "";
