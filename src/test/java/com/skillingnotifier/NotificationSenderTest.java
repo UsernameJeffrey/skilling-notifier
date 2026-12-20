@@ -245,9 +245,9 @@ public class NotificationSenderTest
             assertFalse(embed.has("image"));
             JsonObject telegram = notifier.payload(TELEGRAM, credentials, notifications[i]);
             assertEquals("HTML", telegram.get("parse_mode").getAsString());
-            String expectedTelegram = "<b>" + titles[i] + "</b>\n"
-                + (i == 1 ? "" : "<b>Player Name</b>\n") + "\n"
-                + descriptions[i].replace(">", "&gt;") + "\n\nSkilling Notifier";
+            String expectedTelegram = "<b>" + titles[i] + "</b>" + (i == 0 ? "\n\n\n" : "\n\n")
+                + (i == 1 ? "" : "Player Name ")
+                + descriptions[i].replace(">", "&gt;").replace("\n\nCrop:", "\nCrop:") + "\n\nSkilling Notifier";
             assertEquals(expectedTelegram, telegram.get("text").getAsString());
             assertFalse(telegram.has("timestamp"));
         }
@@ -279,7 +279,7 @@ public class NotificationSenderTest
     public void htmlEscapesNamesAndCropAndHealthChecksAreAccurate()
     {
         SkillingNotification message = SkillingNotification.contract("<A&B>", "A < B & C", ItemID.MAPLE_LOGS, true);
-        assertTrue(message.telegramHtml().contains("<b>&lt;A&amp;B&gt;</b>"));
+        assertTrue(message.telegramHtml().contains("&lt;A&amp;B&gt; Farming contract ready to check health"));
         assertTrue(message.telegramHtml().contains("Crop: A &lt; B &amp; C"));
         assertTrue(message.telegramHtml().contains("Farming contract ready to check health"));
         SkillingNotification herbs = SkillingNotification.herbs("<A&B>", herbRun());

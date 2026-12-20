@@ -80,9 +80,9 @@ final class SkillingNotification
 
     String telegramHtml()
     {
-        return "<b>" + html(heading) + "</b>\n"
-            + (player == null ? "" : "<b>" + html(player) + "</b>\n")
-            + "\n" + html(message) + (crop == null ? "" : "\n\nCrop: " + html(crop)) + "\n\n" + NAME;
+        return "<b>" + html(heading) + "</b>" + (crop == null ? "\n\n" : "\n\n\n")
+            + (player == null ? "" : html(player) + " ")
+            + html(message) + (crop == null ? "" : "\nCrop: " + html(crop)) + "\n\n" + NAME;
     }
 
     private static String html(String value)

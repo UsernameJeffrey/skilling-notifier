@@ -99,13 +99,15 @@ If upgrading from a version that used a separate credentials dialog, enter your 
 
 ## Example notifications
 
-Discord uses embeds with your OSRS username in the reminder (as author for contracts and bird houses, in the sentence for herb runs), a bundled PNG thumbnail (seed pack, Ranarr weed or birdhouse), a colored border and a timestamp. Discord titles have no emoji; Telegram retains emojis and uses bold headings, with the player name in the herb-run sentence. Both use the following content (example player name):
+Discord uses embeds with your OSRS username in the reminder (as author for contracts and bird houses, in the sentence for herb runs), a bundled PNG thumbnail (seed pack, Ranarr weed or birdhouse), a colored border and a timestamp. Discord titles have no emoji; Telegram retains emojis and uses bold headings, and the player name appears inline with the readiness message. Both use the following content (example player name):
 
 ```text
 🟢 Farming contract
-Example Player
-Farming contract ready to harvest
+
+
+Example Player Farming contract ready to harvest
 Crop: Lantadyme
+
 Skilling Notifier
 ```
 
@@ -122,8 +124,9 @@ Skilling Notifier
 
 ```text
 🟠 Bird houses
-Example Player
-Bird houses are ready to check
+
+Example Player Bird houses are ready to check
+
 Skilling Notifier
 ```
 
