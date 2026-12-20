@@ -67,11 +67,20 @@ public class DeliveryLedgerTest
     }
 
     @Test
-    public void profileLabelsAreAnonymousStableAndUnique()
+    public void selectedAccountPersistsWithoutResettingDeliveryReceipts()
     {
         DeliveryLedger ledger = new DeliveryLedger(new Properties());
-        assertEquals("Profile 1", ledger.profileLabel("a"));
-        assertEquals("Profile 2", ledger.profileLabel("b"));
-        assertEquals("Profile 1", new DeliveryLedger(ledger.snapshot()).profileLabel("a"));
+        assertNull(ledger.trackedProfile());
+        assertFalse(ledger.rememberProfile(null));
+        assertTrue(ledger.rememberProfile("a"));
+        ledger.observe("a", 123);
+        ledger.markDelivered("a", DISCORD);
+        assertTrue(ledger.rememberProfile("b"));
+        assertFalse(ledger.delivered("b", DISCORD));
+        DeliveryLedger restarted = new DeliveryLedger(ledger.snapshot());
+        assertEquals("b", restarted.trackedProfile());
+        assertFalse(restarted.rememberProfile("b"));
+        assertTrue(restarted.rememberProfile("a"));
+        assertTrue(restarted.delivered("a", DISCORD));
     }
 }

@@ -36,7 +36,7 @@ public interface SkillingNotifierConfig extends Config
     }
 
     @ConfigItem(keyName = "showStatus", name = "Show tracked timers",
-        description = "Tick to see local per-account contract and bird house status.", position = 2, section = TIMERS)
+        description = "Tick to see timers for the current or most recently used account.", position = 2, section = TIMERS)
     default boolean showStatus()
     {
         return false;

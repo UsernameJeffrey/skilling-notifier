@@ -169,4 +169,19 @@ public class NotificationSenderTest
         assertEquals(2, hosts.size());
     }
 
+
+    @Test
+    public void obsoleteAccountCannotStartNotificationRequest()
+    {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            fail("Obsolete account must not make a request");
+            throw new AssertionError();
+        }).build();
+        NotificationSender notifier = new NotificationSender(client, new Gson());
+        assertFalse(notifier.send(DISCORD, credentials, "old account", () -> false).success);
+        java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
+        // Profile changed after validation, but before starting the HTTP call.
+        assertFalse(notifier.send(TELEGRAM, credentials, "old account", () -> checks.getAndIncrement() == 0).success);
+    }
+
 }

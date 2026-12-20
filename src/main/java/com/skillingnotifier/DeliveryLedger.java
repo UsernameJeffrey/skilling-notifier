@@ -76,19 +76,19 @@ final class DeliveryLedger
         }
     }
 
-    String profileLabel(String profile)
+    String trackedProfile()
     {
-        String key = profile + ".label";
-        String existing = data.getProperty(key);
-        if (existing != null)
+        return data.getProperty("trackedProfile");
+    }
+
+    boolean rememberProfile(String key)
+    {
+        if (key == null || key.isEmpty() || key.equals(trackedProfile()))
         {
-            return existing;
+            return false;
         }
-        int next = Integer.parseInt(data.getProperty("nextProfile", "1"));
-        String label = "Profile " + next;
-        data.setProperty(key, label);
-        data.setProperty("nextProfile", Integer.toString(next + 1));
-        return label;
+        data.setProperty("trackedProfile", key);
+        return true;
     }
 
     Properties snapshot()

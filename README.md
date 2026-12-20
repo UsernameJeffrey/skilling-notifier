@@ -10,7 +10,7 @@ Receive Discord and Telegram notifications from RuneLite when your Farming Guild
 - **Bird house runs:** get one notification when all tracked, seeded bird houses in a run are estimated to be ready.
 - Notifications while logged out, if RuneLite remains open.
 - Independent Discord and Telegram settings.
-- Tracked timers and saved delivery history for multiple OSRS accounts.
+- Tracks only the current or most recently played OSRS account, with saved delivery history.
 
 ## Getting started
 
@@ -88,7 +88,7 @@ Alternatively, use your own bot and Telegram's official [getUpdates](https://cor
 | Webhook URL | Set your Discord webhook URL. |
 | Bot Token / Chat ID | Configure your Telegram bot and destination. |
 | Send test message | Test only the selected, enabled notification service. |
-| Show tracked timers | Check estimated readiness and match local profile labels to your accounts. |
+| Show tracked timers | View the tracked account and its estimated readiness. |
 
 Discord and Telegram are both disabled by default. You can enable either service independently.
 
@@ -100,7 +100,7 @@ If upgrading from a version that used a separate credentials dialog, enter your 
 
 ```text
 Farming contract ready (estimated)
-Profile 1 | Farming Guild
+Farming Guild
 Contract: Maple
 Next step: Check health
 Check the crop in game to confirm.
@@ -110,7 +110,7 @@ Check the crop in game to confirm.
 
 ```text
 Bird houses ready (estimated)
-Profile 1 | Fossil Island
+Fossil Island
 All 4 tracked seeded bird houses are ready to dismantle.
 ```
 
@@ -125,7 +125,8 @@ All 4 tracked seeded bird houses are ready to dismantle.
 
 ## Important information
 
-- **RuneLite must remain open.** When restarted, overdue saved timers may trigger an alert if not already notified.
+- **RuneLite must remain open.** After logout, the plugin continues tracking the last account used. When restarted, overdue saved timers for that account may trigger an alert if not already notified.
+- Other saved accounts are ignored. Log in once with the plugin enabled to select your account; on first use, no account is selected until RuneLite identifies it. Switching accounts replaces the tracked account.
 - Timers are estimates from Time Tracking. Crops may become diseased or die without a new observation. Confirm readiness in game.
 - All four bird house locations must be recorded, even if you seed fewer than four houses.
 - Only standard OSRS profiles are supported, not Leagues or Deadman. Data is not updated live when logged out, away from a patch or playing on another device.
@@ -136,8 +137,8 @@ All 4 tracked seeded bird houses are ready to dismantle.
 
 - Alerts are sent directly over HTTPS to Discord (`discord.com`) or Telegram (`api.telegram.org`). No server operated by the plugin author or other intermediary is used. Both services are disabled by default; the plugin only contacts a service after you enable it.
 - **Why does RuneLite show an IP address warning?** The receiving service can see the public IP address used for the connection, as with any normal internet request. Skilling Notifier does not actively collect your IP address or include it in notification messages. RuneLite requires a warning when a plugin communicates with external services.
-- The enabled service receives your anonymous profile label, location, crop and next step or bird house count, estimated readiness and the credentials needed for delivery. Test messages contain no OSRS data.
-- Notifications use anonymous profile labels, not RuneScape account names or profile identifiers.
+- The enabled service receives the location, crop and next step or bird house count, estimated readiness and the credentials needed for delivery. Test messages contain no OSRS data.
+- RuneScape account names and profile identifiers are not sent in notifications.
 - The webhook URL, bot token and chat ID use standard RuneLite settings and may be synchronized when profile sync is enabled. Masked fields are not encryption. Do not share configuration exports or debug logs that may contain credentials.
 
 ## Feedback and issues
