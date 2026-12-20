@@ -89,9 +89,9 @@ Alternatively, use your own bot and Telegram's official [getUpdates](https://cor
 | Discord notifications | Send enabled alerts to your Discord webhook. |
 | Telegram notifications | Send enabled alerts to your Telegram bot. |
 | Webhook URL | Set your Discord webhook URL. |
-| Bot Token / Chat ID | Configure your Telegram bot and destination. |
+| Bot Token / Chat ID | Configure your Telegram bot and destination. Both fields are masked. |
 | Send test message | Test only the selected, enabled notification service. |
-| Show tracked timers | View the tracked account and its estimated readiness. |
+| Show tracked timers | View the tracked account, herb patch locations, crop names and estimated completion times in local time. |
 
 Discord and Telegram are both disabled by default. You can enable either service independently.
 
@@ -140,7 +140,7 @@ Contracts that require checking health use a corresponding readiness message ins
 - **RuneLite must remain open.** After logout, the plugin continues tracking the last account used. When restarted, overdue saved timers for that account may trigger an alert if not already notified.
 - Other saved accounts are ignored. Log in once with the plugin enabled to select your account; on first use, no account is selected until RuneLite identifies it. Switching accounts replaces the tracked account.
 - Timers are estimates from Time Tracking. Crops may become diseased or die without a new observation. Confirm readiness in game.
-- Herb runs use all recorded healthy planted standard herb patches, including the Farming Guild. Unknown, empty, diseased and dead patches are excluded. Visit your patches after planting to refresh the estimates.
+- Herb runs use all recorded healthy planted standard herb patches, including the Farming Guild. Unknown, empty, diseased and dead patches are excluded. Visit your patches after planting to refresh the estimates. The plugin reads the saved RuneLite Time Tracking observations, growth stages and farming-tick offset for the selected account. It does not record an exact planting time independently. Show tracked timers lists each healthy recorded herb patch, its crop and estimated local completion time; the grouped alert waits for the latest recorded healthy patch.
 - All four bird house locations must be recorded, even if you seed fewer than four houses.
 - Only standard OSRS profiles are supported, not Leagues or Deadman. Data is not updated live when logged out, away from a patch or playing on another device.
 - A same-crop reassignment without an observation can be missed. Network failures can occasionally cause a duplicate alert.

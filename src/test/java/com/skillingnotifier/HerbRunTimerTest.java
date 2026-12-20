@@ -1,5 +1,6 @@
 package com.skillingnotifier;
 
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -46,6 +47,21 @@ public class HerbRunTimerTest
         assertFalse(run.ready(ready - 1));
         assertTrue(run.ready(ready));
         assertEquals(10, HerbRunTimer.PATCHES.size());
+    }
+
+    @Test
+    public void statusUsesTimeTrackingTickOffsetAndShowsEachPatchInLocalTime()
+    {
+        records.put(A, "4:120000");
+        records.put(B, "36:120000");
+        HerbRunTimer.Run run = timer.run(records::get, NOW, 20, 7);
+        assertEquals(124380, run.readyAt);
+        String status = run.status(NOW, ZoneId.of("Europe/Amsterdam"));
+        assertTrue(status.contains("Herb run: Done at 02-01 11:33 (estimated)"));
+        assertTrue(status.contains("Ardougne - Guam: Done at 02-01 11:33 (estimated)"));
+        assertTrue(status.contains("Catherby - Ranarr: Estimated ready"));
+        assertTrue(run.status(run.readyAt, ZoneId.of("Europe/Amsterdam")).contains("Ardougne - Guam: Estimated ready"));
+        assertFalse(status.contains("Morytania"));
     }
 
     @Test
