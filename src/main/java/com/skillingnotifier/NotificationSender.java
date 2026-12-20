@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import okhttp3.Call;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -18,7 +19,7 @@ final class NotificationSender
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private final OkHttpClient client;
     private final Gson gson;
-    private volatile Call activeCall;
+    private volatile ActiveRequest activeRequest;
     private volatile boolean closed;
 
     NotificationSender(OkHttpClient base, Gson gson)
@@ -27,6 +28,18 @@ final class NotificationSender
             .callTimeout(15, TimeUnit.SECONDS).connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS).build();
         this.gson = gson;
+    }
+
+    private static final class ActiveRequest
+    {
+        final Call call;
+        final BooleanSupplier permitted;
+
+        ActiveRequest(Call call, BooleanSupplier permitted)
+        {
+            this.call = call;
+            this.permitted = permitted;
+        }
     }
 
     static final class Result
@@ -72,6 +85,15 @@ final class NotificationSender
 
     Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message)
     {
+        return send(channel, credentials, message, () -> true);
+    }
+
+    Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message, BooleanSupplier permitted)
+    {
+        if (!permitted.getAsBoolean())
+        {
+            return new Result(false, "Tracked account changed", 0);
+        }
         HttpUrl url = channel == DeliveryLedger.Channel.DISCORD ? credentials.discordUrl() : credentials.telegramUrl();
         if (url == null)
         {
@@ -84,10 +106,12 @@ final class NotificationSender
         Request request = new Request.Builder().url(url)
             .post(RequestBody.create(JSON, gson.toJson(payload(channel, credentials, message)))).build();
         Call call = client.newCall(request);
-        activeCall = call;
-        if (closed)
+        activeRequest = new ActiveRequest(call, permitted);
+        if (closed || !permitted.getAsBoolean())
         {
             call.cancel();
+            activeRequest = null;
+            return new Result(false, "Plugin stopped or tracked account changed", 0);
         }
         try (Response response = call.execute())
         {
@@ -131,17 +155,26 @@ final class NotificationSender
         }
         finally
         {
-            activeCall = null;
+            activeRequest = null;
+        }
+    }
+
+    void cancelObsoleteRequest()
+    {
+        ActiveRequest request = activeRequest;
+        if (request != null && !request.permitted.getAsBoolean())
+        {
+            request.call.cancel();
         }
     }
 
     void close()
     {
         closed = true;
-        Call call = activeCall;
-        if (call != null)
+        ActiveRequest request = activeRequest;
+        if (request != null)
         {
-            call.cancel();
+            request.call.cancel();
         }
     }
 }
