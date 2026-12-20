@@ -75,7 +75,7 @@ public class NotificationSenderTest
         NotificationSender notifier = sender(204, "");
         SkillingNotification[] messages = {SkillingNotification.test(),
             SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false),
-            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses("Player Name")};
+            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses()};
         for (SkillingNotification message : messages)
         {
             JsonObject discord = notifier.payload(DISCORD, withMention, message);
@@ -284,10 +284,10 @@ public class NotificationSenderTest
         NotificationSender notifier = sender(204, "");
         SkillingNotification[] notifications = {
             SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false),
-            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses("Player Name")
+            SkillingNotification.herbs("Player Name", herbRun()), SkillingNotification.birdhouses()
         };
-        String[] titles = {"🟢 Farming contract", "🌿 Herb Run", "🟠 Bird houses"};
-        String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Player Name your herbs are ready to harvest\n\nArdougne > Guam\nCatherby > Ranarr", "Bird houses are ready to check"};
+        String[] titles = {"🟢 Farming contract", "🌿 Herb Run", "🟠 Bird houses Run"};
+        String[] descriptions = {"Farming contract ready to harvest\n\nCrop: Lantadyme", "Player Name your herbs are ready to harvest.\nArdougne (Guam)\nCatherby (Ranarr)", "Bird houses are ready to check"};
         int[] colors = {0x2ECC71, 0x196F3D, 0xE67E22};
         String[] icons = {"Seed_pack.png", "Ranarr_weed.png", "Birdhouse.png"};
         for (int i = 0; i < notifications.length; i++)
@@ -297,16 +297,15 @@ public class NotificationSenderTest
             assertEquals(0, discord.getAsJsonObject("allowed_mentions").getAsJsonArray("parse").size());
             JsonObject embed = discord.getAsJsonArray("embeds").get(0).getAsJsonObject();
             assertEquals(titles[i].substring(titles[i].indexOf(' ') + 1), embed.get("title").getAsString());
-            if (i == 1)
+            if (i == 0)
             {
-                assertFalse(embed.has("author"));
-                assertEquals("\n" + descriptions[i], embed.get("description").getAsString());
+                assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
             }
             else
             {
-                assertEquals("Player Name", embed.getAsJsonObject("author").get("name").getAsString());
-                assertEquals(descriptions[i], embed.get("description").getAsString());
+                assertFalse(embed.has("author"));
             }
+            assertEquals(descriptions[i], embed.get("description").getAsString());
             assertEquals(colors[i], embed.get("color").getAsInt());
             assertEquals("attachment://" + icons[i],
                 embed.getAsJsonObject("thumbnail").get("url").getAsString());
@@ -318,8 +317,8 @@ public class NotificationSenderTest
             JsonObject telegram = notifier.payload(TELEGRAM, credentials, notifications[i]);
             assertEquals("HTML", telegram.get("parse_mode").getAsString());
             String expectedTelegram = "<b>" + titles[i] + "</b>" + (i == 0 ? "\n\n\n" : "\n\n")
-                + (i == 1 ? "" : "Player Name ")
-                + descriptions[i].replace(">", "&gt;").replace("\n\nCrop:", "\nCrop:") + "\n\nSkilling Notifier";
+                + (i == 0 ? "Player Name " : "")
+                + descriptions[i].replace("\n\nCrop:", "\nCrop:") + "\n\nSkilling Notifier";
             assertEquals(expectedTelegram, telegram.get("text").getAsString());
             assertFalse(telegram.has("timestamp"));
         }
@@ -356,7 +355,7 @@ public class NotificationSenderTest
         assertTrue(message.telegramHtml().contains("Farming contract ready to check health"));
         SkillingNotification herbs = SkillingNotification.herbs("<A&B>", herbRun());
         assertTrue(herbs.telegramHtml().contains("&lt;A&amp;B&gt; your herbs are ready to harvest"));
-        assertTrue(herbs.telegramHtml().contains("Ardougne &gt; Guam"));
+        assertTrue(herbs.telegramHtml().contains("Ardougne (Guam)"));
         assertFalse(herbs.telegramHtml().contains("10548"));
         assertFalse(herbs.telegramHtml().contains("Estimated readiness"));
     }

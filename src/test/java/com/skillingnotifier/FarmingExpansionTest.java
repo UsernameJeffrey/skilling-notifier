@@ -56,7 +56,22 @@ public class FarmingExpansionTest
                     FarmRunTimer.Run run = timer.run(type, patch -> patch.equals(key) ? record : null, NOW, null, null);
                     assertEquals(type.label, 1, run.planted.size());
                     assertTrue(type.label, run.readyAt > NOW);
-                    assertTrue(type.label, run.notificationPatches().contains(state.name));
+                    String patchLine = FarmPatchLocations.PATCHES.get(key).name + " (" + state.name + ")";
+                    assertEquals(type.label, patchLine, run.notificationPatches());
+                    String title = type == FarmType.HERB ? "Herb Run" : type.label;
+                    String action = type.healthCheck ? "check health" : "harvest";
+                    String sentence = "Player Name your " + type.subject + " are ready to " + action + ".";
+                    SkillingNotification message = SkillingNotification.farm("Player Name", run);
+                    JsonObject embed = message.discordEmbed(Instant.ofEpochSecond(NOW));
+                    assertEquals(type.label, title, embed.get("title").getAsString());
+                    assertFalse(type.label, embed.has("author"));
+                    assertEquals(type.label, sentence + "\n" + patchLine, embed.get("description").getAsString());
+                    assertTrue(type.label, message.telegramHtml().contains(sentence + "\n" + patchLine));
+                    SkillingNotification early = message.early(run.readyAt - 60, run.readyAt);
+                    String earlyText = sentence.replace("are ready to", "will be ready to")
+                        + "\n" + patchLine + "\n\nEstimated ready in 1 minute";
+                    assertEquals(type.label, earlyText, early.discordEmbed(Instant.ofEpochSecond(NOW)).get("description").getAsString());
+                    assertTrue(type.label, early.telegramHtml().contains(earlyText));
                     assertFalse(run.ready(run.readyAt - 1));
                     assertTrue(run.ready(run.readyAt));
                     assertEquals(type, run.type);
@@ -79,7 +94,7 @@ public class FarmingExpansionTest
         FarmRunTimer.Run run = timer.run(FarmType.SEAWEED, records::get, NOW + 600, null, null);
         assertEquals(NOW + 3000, run.readyAt);
         assertEquals(2, run.planted.size());
-        assertEquals("Fossil Island (North) > Seaweed\nFossil Island (South) > Seaweed", run.notificationPatches());
+        assertEquals("Fossil Island (North) (Seaweed)\nFossil Island (South) (Seaweed)", run.notificationPatches());
         assertNull(AlertPhase.due(NOW + 2399, run.readyAt, true, 10));
         assertEquals(EARLY, AlertPhase.due(NOW + 2400, run.readyAt, true, 10));
         records.put(b, "11:120600");
@@ -182,16 +197,22 @@ public class FarmingExpansionTest
         assertEquals("Seaweed patches (early reminder)", embed.get("title").getAsString());
         String description = embed.get("description").getAsString();
         assertTrue(description.contains("Player Name your seaweed patches will be ready to harvest"));
-        assertTrue(description.contains("Fossil Island (North) > Seaweed"));
+        assertTrue(description.contains("Fossil Island (North) (Seaweed)"));
         assertTrue(description.contains("Estimated ready in 10 minutes"));
         assertFalse(description.contains("are ready to"));
-        assertTrue(early.telegramHtml().contains("Fossil Island (North) &gt; Seaweed"));
+        assertTrue(early.telegramHtml().contains("Fossil Island (North) (Seaweed)"));
         assertTrue(early.telegramHtml().contains("Estimated ready in 10 minutes"));
         assertEquals("https://static.runelite.net/cache/item/icon/" + ItemID.GIANT_SEAWEED + ".png",
             embed.getAsJsonObject("thumbnail").get("url").getAsString());
         assertTrue(SkillingNotification.contract("Player Name", "Lantadyme", ItemID.LANTADYME, false)
             .early(NOW, NOW + 600).telegramHtml().contains("Farming contract will be ready to harvest"));
-        assertTrue(SkillingNotification.birdhouses("Player Name").early(NOW, NOW + 60).telegramHtml().contains("Estimated ready in 1 minute"));
+        SkillingNotification birds = SkillingNotification.birdhouses().early(NOW, NOW + 60);
+        JsonObject birdEmbed = birds.discordEmbed(Instant.ofEpochSecond(NOW));
+        assertEquals("Bird houses Run (early reminder)", birdEmbed.get("title").getAsString());
+        assertFalse(birdEmbed.has("author"));
+        String birdText = "Bird houses will be ready to check\n\nEstimated ready in 1 minute";
+        assertEquals(birdText, birdEmbed.get("description").getAsString());
+        assertEquals("<b>🟠 Bird houses Run (early reminder)</b>\n\n" + birdText + "\n\nSkilling Notifier", birds.telegramHtml());
     }
 
     private FarmRunTimer.Run observe(DeliveryLedger ledger, FarmType type, Map<String,String> records, long now)
