@@ -1,30 +1,103 @@
 # Skilling Notifier
 
-Receive opt-in Discord and Telegram notifications from RuneLite when Farming Guild contracts or Fossil Island bird house runs are estimated ready.
+![Skilling Notifier icon](icon.png)
+
+Receive Discord and Telegram notifications from RuneLite when your Farming Guild contract or Fossil Island bird house run is estimated to be ready.
 
 ## Features
 
-- Farming contracts: detects the current contract and a matching healthy Farming Guild crop, including both allotment patches.
-- Bird houses: sends one grouped alert when all known seeded houses in a tracked run are due.
-- Works while RuneLite is open, including at the login screen, using the last observations recorded in the built-in Time Tracking plugin.
-- Independent Discord and Telegram toggles, local credential settings, a test notification and a tracked-timer status window.
-- Per-account and per-channel delivery receipts, retained across restarts. Multiple saved standard-game profiles are supported.
-- No server operated by the plugin author. No gameplay input or automation.
+- **Farming contracts:** get a notification when the matching Farming Guild crop is estimated to be ready to harvest or check health.
+- **Bird house runs:** get one notification when all tracked, seeded bird houses in a run are estimated to be ready.
+- Notifications while logged out, if RuneLite remains open.
+- Independent Discord and Telegram settings.
+- Tracked timers and saved delivery history for multiple OSRS accounts.
 
-## Setup
+## Getting started
 
-1. Enable the built-in **Time Tracking** plugin; it records farming patch and bird house observations. Visit the Farming Guild with an active contract and/or the Fossil Island bird houses after setting them up, so Time Tracking has the relevant data.
-2. Open **Skilling Notifier** in the configuration panel.
-3. Tick **Configure Discord / Telegram** to open the local credentials dialog.
-   - Discord: in your Discord server's channel integrations, create a webhook and paste its HTTPS URL from discord.com.
-   - Telegram: create a bot with BotFather, start a conversation with the bot, and enter its bot token and your numeric chat ID. Keep these private. A private bot conversation or a group in which the bot can send is supported.
-4. Save the settings. Enable Discord and/or Telegram, and choose **Notify when contract ready** and/or **Notify when bird houses ready**.
-5. Tick **Send test notification**. The plugin reports the result separately for each enabled service.
-6. Tick **Show tracked timers** to inspect the local status and match each anonymous profile label to your account.
+Install **Skilling Notifier** from the RuneLite Plugin Hub once approved.
+
+1. Enable **Time Tracking**, the built-in RuneLite plugin.
+2. Enable **Skilling Notifier** and open its settings.
+3. For farming contracts, visit the Farming Guild with an active contract and the matching crop so Time Tracking can record it.
+4. For bird house runs, visit all four Fossil Island bird house locations after setting up and seeding your houses.
+5. Follow the Discord and/or Telegram setup below.
+6. Enable **Notify when contract ready**, **Notify when bird houses ready**, or both.
+
+## Discord setup
+
+### Create a Discord Webhook
+
+1. In your Discord server, right-click the channel you want notifications in.
+2. Click **Edit Channel → Integrations → Webhooks → New Webhook**.
+3. Give it a name (e.g. "Skilling Notifier") and click **Copy Webhook URL**.
+
+You need permission to manage webhooks. See the [Discord webhook guide](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks).
+
+### Configure Discord in RuneLite
+
+1. Open the **Skilling Notifier** settings.
+2. Tick **Configure Discord / Telegram**.
+3. Paste your webhook URL into **Discord webhook URL (discord.com)** and click **OK**.
+4. Enable **Discord notifications**.
+5. Tick **Send test notification** to check that a message arrives in your Discord channel.
+
+Keep your webhook URL private. Anyone with the URL can use it to post messages through that webhook.
+
+## Telegram setup
+
+### Create a Telegram Bot
+
+1. Open Telegram and search for [@BotFather](https://t.me/BotFather).
+2. Send `/newbot`.
+3. Choose a display name (e.g. "Skilling Notifier") and a unique username ending in `bot`.
+4. Copy the bot token provided by BotFather and keep it private.
+5. Open your new bot and tap **Start** or send `/start`.
+
+See the [official Telegram bot guide](https://core.telegram.org/bots/features#creating-a-new-bot) for more information.
+
+### Find your Telegram Chat ID
+
+For a private bot conversation, your chat ID is your numeric Telegram user ID.
+
+1. Open [@userinfobot](https://t.me/userinfobot) in Telegram.
+2. Tap **Start** and copy the numeric ID it returns.
+
+@userinfobot is a third-party bot, not an official Telegram service. Never give it your bot token.
+
+Alternatively, use your own bot and Telegram's official [getUpdates](https://core.telegram.org/bots/api#getupdates) API:
+
+1. Send `/start` to your bot. For a group, add the bot, allow it to send messages, and send `/start@YourBotUsername` in the group.
+2. In a private browser window, open `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates`, replacing `<YOUR_BOT_TOKEN>` with your own token.
+3. Find the numeric `message.chat.id` for the conversation you want to use. Include the minus sign for a negative group ID.
+4. Close the private browser window. Never share the URL or screenshots containing the token.
+
+### Configure Telegram in RuneLite
+
+1. Open the **Skilling Notifier** settings.
+2. Tick **Configure Discord / Telegram**.
+3. Enter your **Telegram bot token** and **Telegram chat ID**, then click **OK**.
+4. Enable **Telegram notifications**.
+5. Tick **Send test notification** to confirm that your Telegram bot sends a message.
+
+## Notification settings
+
+| Setting | What it does |
+| --- | --- |
+| Notify when contract ready | Enable farming contract notifications. |
+| Notify when bird houses ready | Enable grouped bird house run notifications. |
+| Discord notifications | Send enabled alerts to your Discord webhook. |
+| Telegram notifications | Send enabled alerts to your Telegram bot. |
+| Configure Discord / Telegram | Open the local credentials dialog to update your settings. |
+| Send test notification | Send a test message to each enabled service and show the result. |
+| Show tracked timers | Check estimated readiness and match local profile labels to your accounts. |
+
+Discord and Telegram are both disabled by default. You can enable either service independently.
 
 ## Example notifications
 
-```
+**Farming contract**
+
+```text
 Farming contract ready (estimated)
 Profile 1 | Farming Guild
 Contract: Maple
@@ -32,40 +105,43 @@ Next step: Check health
 Check the crop in game to confirm.
 ```
 
-```
+**Bird house run**
+
+```text
 Bird houses ready (estimated)
 Profile 1 | Fossil Island
 All 4 tracked seeded bird houses are ready to dismantle.
 ```
 
-## Privacy and limitations
+## Troubleshooting
 
-Both external notification services are disabled by default. Once enabled, the plugin sends notification text directly to Discord (discord.com) or Telegram (api.telegram.org) via HTTPS. The requested service receives your IP address, the anonymous local profile label, crop name or bird house count, location category, and estimated readiness. It receives the credentials needed for that service as part of the authenticated request. Test messages contain no OSRS data.
+- **No notifications?** Keep RuneLite open, enable Time Tracking and an alert/service, and use **Send test notification**.
+- **Discord test fails?** Make sure the webhook still exists and the complete URL starts with `https://discord.com/api/`.
+- **Telegram test fails?** Check the bot token and numeric chat ID. Start a conversation with your own bot first, or check its permission to send messages in the target group.
+- **Contract missing?** Visit the Farming Guild and check the matching crop in Time Tracking.
+- **Bird houses not tracked?** Visit all four locations, check their Time Tracking status and seed your houses.
+- Use **Show tracked timers** to check what the plugin has recorded.
 
-Account names and RuneScape profile identifiers remain local. The webhook, bot token and chat ID are written to the plugin's private local data directory, not RuneLite's synced configuration. The credential file is not encrypted; protect access to your computer. The ordinary on/off configuration follows RuneLite's normal configuration behavior.
+## Important information
 
-The plugin only supports standard OSRS profiles, not Leagues/deadman modes. It does not retrieve live data while you are logged out, away from a patch, or on another device. Like Time Tracking, growth and bird house ready times are estimates. Crops may become diseased or die without the plugin knowing; the message always says estimated. A health-checked tree or already handled crop is excluded according to the RuneLite contract logic. Missing/malformed observations do not produce alerts.
+- **RuneLite must remain open.** When restarted, overdue saved timers may trigger an alert if not already notified.
+- Timers are estimates from Time Tracking. Crops may become diseased or die without a new observation. Confirm readiness in game.
+- All four bird house locations must be recorded, even if you seed fewer than four houses.
+- Only standard OSRS profiles are supported, not Leagues or Deadman. Data is not updated live when logged out, away from a patch or playing on another device.
+- A same-crop reassignment without an observation can be missed. Network failures can occasionally cause a duplicate alert.
+- The plugin only sends notifications. It does not automate gameplay or perform any in-game actions.
 
-RuneLite must remain open. No messages are sent while the plugin or client is closed. When reopened, saved timers can produce an overdue alert, unless that cycle was already notified. A contract completed and reassigned to the same crop while no observation is recorded may not be distinguishable from the previous contract. A connection failure after a server accepted a message can cause a retry duplicate because neither endpoint offers a shared client-side idempotency guarantee.
+## Privacy and security
 
-## Development
+- Alerts go directly over HTTPS to the enabled service: Discord (`discord.com`) or Telegram (`api.telegram.org`). There is no server run by the plugin author.
+- The service receives your IP address, anonymous profile label, location, crop and next step or bird house count, estimated readiness and the delivery credentials. Test messages contain no OSRS data.
+- Account names and profile identifiers remain local. **Show tracked timers** displays the link between anonymous labels and accounts.
+- Credentials are stored in the local RuneLite plugin data directory, not synced configuration. The file is not encrypted. Protect access to your computer. On/off settings follow RuneLite's normal configuration behavior.
 
-- Java 11 target, Gradle wrapper and official RuneLite external plugin template.
-- Tested against the published RuneLite client and API version 1.13.10.
-- Run `./gradlew clean build` on macOS/Linux, or `gradlew.bat clean build` on Windows.
-- Launch the development client with `./gradlew run` or the Gradle run task in IntelliJ.
-- For a Jagex account, follow [Using Jagex Accounts](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts).
-- The test and production code never sends clicks or interacts with the game automatically.
+## Feedback and issues
 
-The generated contract catalog is pinned to RuneLite 1.13.10. To refresh it after reviewing an upstream version change, run `python3 tools/generate_catalog.py` with a JDK installed and rerun the tests. The developer-only generator is not included in the plugin JAR or executed at runtime. See THIRD-PARTY-NOTICES.txt and REFERENCE-NOTICES.txt for upstream attribution.
+Found a bug or have an idea for another skilling notification? [Open an issue](https://github.com/UsernameJeffrey/skilling-notifier/issues). Please do not include your webhook URL, bot token or other private information.
 
-## In-game acceptance checklist
+## License
 
-- Enable Time Tracking and this plugin in the development client.
-- Configure a Discord webhook and/or Telegram bot, and confirm the explicit test message.
-- Request or review a farming contract, plant the correct crop, and check that Show tracked timers agrees with Time Tracking.
-- Confirm a crop ready notification, including when logged out with RuneLite still open.
-- Confirm a diseased, dead, wrong or health-checked crop does not cause a new alert when accurately observed.
-- Plant and seed all four bird houses, verify one notification after the last is due, and repeat another run.
-- Disable one notification channel, switch profiles, log out, and restart the client; verify no extra alerts for previously notified cycles.
-- Recheck the local status after changing the contract or replacing bird houses.
+[BSD 2-Clause License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.txt) and [reference notices](REFERENCE-NOTICES.txt) for upstream attribution.
