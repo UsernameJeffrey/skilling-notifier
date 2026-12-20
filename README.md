@@ -133,8 +133,9 @@ All 4 tracked seeded bird houses are ready to dismantle.
 
 ## Privacy and security
 
-- Alerts go directly over HTTPS to the enabled service: Discord (`discord.com`) or Telegram (`api.telegram.org`). There is no server run by the plugin author.
-- The service receives your IP address, anonymous profile label, location, crop and next step or bird house count, estimated readiness and the delivery credentials. Test messages contain no OSRS data.
+- Alerts are sent directly over HTTPS to Discord (`discord.com`) or Telegram (`api.telegram.org`). No server operated by the plugin author or other intermediary is used. Both services are disabled by default; the plugin only contacts a service after you enable it.
+- **Why does RuneLite show an IP address warning?** The receiving service can see the public IP address used for the connection, as with any normal internet request. Skilling Notifier does not actively collect your IP address or include it in notification messages. RuneLite requires a warning when a plugin communicates with external services.
+- The enabled service receives your anonymous profile label, location, crop and next step or bird house count, estimated readiness and the credentials needed for delivery. Test messages contain no OSRS data.
 - Account names and profile identifiers remain local. **Show tracked timers** displays the link between anonymous labels and accounts.
 - Credentials are stored in the local RuneLite plugin data directory, not synced configuration. The file is not encrypted. Protect access to your computer. On/off settings follow RuneLite's normal configuration behavior.
 
