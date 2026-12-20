@@ -13,8 +13,8 @@ repositories {
 	mavenCentral()
 }
 
-def runeLiteVersion = 'latest.release'
-def pluginMainClass = 'com.example.ExamplePluginTest'
+def runeLiteVersion = findProperty('runeliteVersion') ?: '1.13.10'
+def pluginMainClass = 'com.skillingnotifier.SkillingNotifierLauncher'
 
 dependencies {
 	compileOnly group: 'net.runelite', name:'client', version: runeLiteVersion
@@ -27,7 +27,7 @@ dependencies {
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
 
-group = 'com.example'
+group = 'com.skillingnotifier'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
