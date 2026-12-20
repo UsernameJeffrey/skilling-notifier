@@ -100,6 +100,20 @@ final class HerbRunTimer
             return !planted.isEmpty() && readyAt <= now;
         }
 
+        String notificationPatches()
+        {
+            StringBuilder result = new StringBuilder();
+            for (Observation patch : planted)
+            {
+                if (result.length() > 0)
+                {
+                    result.append('\n');
+                }
+                result.append(PATCH_NAMES.get(patch.patch)).append(" > ").append(patch.crop);
+            }
+            return result.toString();
+        }
+
         String status(long now, ZoneId zone)
         {
             if (planted.isEmpty())

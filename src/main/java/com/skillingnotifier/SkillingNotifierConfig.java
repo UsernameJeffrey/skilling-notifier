@@ -64,8 +64,16 @@ public interface SkillingNotifierConfig extends Config
         return "";
     }
 
+    @ConfigItem(keyName = "discordUserId", name = "Discord User ID (optional)",
+        description = "Enter your numeric Discord User ID for a personal @mention on each notification (including tests). Leave blank to disable. " + SYNC_WARNING,
+        secret = true, position = 2, section = DISCORD)
+    default String discordUserId()
+    {
+        return "";
+    }
+
     @ConfigItem(keyName = "sendDiscordTest", name = "Send test message",
-        description = "Tick to send one test message to Discord. Discord notifications must be enabled.", position = 2, section = DISCORD)
+        description = "Tick to send one test message to Discord. Discord notifications must be enabled.", position = 3, section = DISCORD)
     default boolean sendDiscordTest()
     {
         return false;
