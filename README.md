@@ -2,7 +2,7 @@
 
 ![Skilling Notifier icon](icon.png)
 
-Get Discord and Telegram notifications from RuneLite when farming patches, Farming Guild contracts or bird houses are estimated to be ready.
+Skilling Notifier is a RuneLite plugin for Old School RuneScape that sends Discord and Telegram notifications when Farming Guild contracts, farming patches and bird house runs are estimated to be ready. It supports herbs, trees, fruit trees, hardwood trees, seaweed and other farming activities, with optional advance reminders up to 120 minutes before completion.
 
 ## Features
 
@@ -29,7 +29,7 @@ Enable each activity independently. Farming contracts are enabled by default; th
 - Seaweed, cactus, calquat, crystal tree, celastrus and redwood.
 - Hops, flowers, allotments, bushes, mushrooms and belladonna.
 
-A farming run notification waits until all recorded, healthy planted patches of that type are estimated ready. It lists their locations and crop names. Trees and other crops requiring a health check are tracked until that check, not for repeated fruit or resource regrowth. The farming table includes the standard patch locations supported by the pinned RuneLite Time Tracking version.
+A farming run notification waits until all recorded, healthy planted patches of that type are estimated ready. It lists their locations and crop names. Trees and other crops requiring a health check are tracked until that check, not for repeated fruit or resource regrowth.
 
 ## Notification settings
 
@@ -72,39 +72,19 @@ For a private chat, your Chat ID is your numeric Telegram user ID. You can obtai
 
 Under **Notification settings**, enter **Telegram Bot Token** and **Telegram Chat ID**. Enable **Telegram notifications** and tick **Send Telegram test message**.
 
-## Example notification
-
-```text
-🌿 Herb Run (early reminder)
-
-Example Player your herbs will be ready to harvest
-
-Ardougne > Ranarr
-Catherby > Lantadyme
-
-Estimated ready in 10 minutes
-
-Skilling Notifier
-```
-
-Discord uses an embed with a thumbnail, colored border and timestamp; Telegram uses bold headings and its own timestamp. The normal readiness message follows separately. No screenshots are sent.
-
 ## Troubleshooting
 
-- No alerts? Keep RuneLite and Time Tracking enabled, enable the activity and notification channel, and send a test message.
-- Missing patches or contract? Visit them in game and check **Show tracked timers**. Unknown, empty, diseased and dead patches are excluded.
-- Bird houses missing? Visit all four Fossil Island locations after planting; all four locations must be recorded, even if you seed fewer than four houses.
-- Discord test fails? Check the webhook still exists and starts with `https://discord.com/api/`. For a ping, enter a numeric Discord User ID and check channel notification settings.
-- Telegram test fails? Check the token and numeric chat ID, and make sure you started your bot or gave it permission to send group messages.
+- No notifications? Enable Time Tracking, select the activity and notification channel, and use **Show tracked timers** or send a test message.
+- Discord test fails? Check your webhook URL. If a mention is missing, verify your numeric Discord User ID.
+- Telegram test fails? Check your bot token and Chat ID, and make sure your bot can send messages.
 
-## Important information and privacy
+## Important information
 
-- RuneLite must stay open. After logout, the plugin uses saved observations for the last account. Other profiles and non-standard modes (Leagues/Deadman) are ignored. Data is not updated live away from a patch or on another device.
-- All readiness times are estimates using RuneLite's recorded crop stages and farming-tick offset. Disease or crop changes can invalidate estimates. Confirm readiness in game. Unobserved same-crop replants or assignments can be missed; ambiguous network failures can cause a duplicate.
-- Notifications are sent directly over HTTPS to Discord or Telegram using your configured credentials; there is no plugin-author server. The enabled service receives your OSRS display name, timer type, crop names and relevant farming patch locations. Discord may receive your optional mention ID and load a public RuneLite item thumbnail. Test messages contain no OSRS data.
-- The receiving service can see your public IP as with any internet request. The plugin does not collect or include your IP address in messages; RuneLite requires a warning for external communication.
-- Keep webhook URLs, bot tokens and chat IDs private. Standard RuneLite settings may sync when profile sync is enabled; masked fields are not encryption. Do not share config exports or debug logs containing credentials.
-- The plugin only sends notifications and does not automate gameplay or perform in-game actions.
+- RuneLite must stay open. Only the current or last-used standard OSRS account is tracked.
+- Readiness times are estimates based on Time Tracking. Unobserved crop changes and network failures may cause missed, inaccurate or duplicate alerts.
+- Notifications go directly to Discord or Telegram. Your OSRS display name, timer type, crop names and relevant patch locations are shared with the enabled service. Discord may receive your optional mention ID and load a public item thumbnail.
+- The receiving service can see your IP address. Skilling Notifier does not collect it or send it in messages. No intermediary server, screenshots or gameplay automation are used.
+- Keep your webhook URL, bot token and Chat ID private. RuneLite may sync these settings; masked fields are not encryption.
 
 ## Feedback and license
 
