@@ -377,7 +377,7 @@ public class SkillingNotifierPlugin extends Plugin
                     Optional<BirdHouseTimer.Run> run = predictBirdhouses(key, Instant.now().getEpochSecond());
                     if (run.isPresent() && !run.get().seeded.isEmpty())
                     {
-                        sendBirdhouses(key, player, run.get());
+                        sendBirdhouses(key, run.get());
                     }
                 }
             }
@@ -519,7 +519,7 @@ public class SkillingNotifierPlugin extends Plugin
             }
         }
 
-        private void sendBirdhouses(String profile, String player, BirdHouseTimer.Run run)
+        private void sendBirdhouses(String profile, BirdHouseTimer.Run run)
         {
             for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
             {
@@ -547,7 +547,7 @@ public class SkillingNotifierPlugin extends Plugin
                 {
                     continue;
                 }
-                SkillingNotification message = SkillingNotification.birdhouses(player);
+                SkillingNotification message = SkillingNotification.birdhouses();
                 if (deliver(profile, channel, retryKey, alert(message, phase, checkedAt, current.get().readyAt), checkedAt))
                 {
                     ledger.markBirdhousesDelivered(profile, channel, run, phase);
