@@ -15,8 +15,14 @@ final class SkillingNotification
     final String crop;
     final int color;
     final String icon;
+    final Integer thumbnailItem;
 
     private SkillingNotification(String heading, String player, String message, String crop, int color, String icon)
+    {
+        this(heading, player, message, crop, color, icon, null);
+    }
+
+    private SkillingNotification(String heading, String player, String message, String crop, int color, String icon, Integer thumbnailItem)
     {
         this.heading = heading;
         this.player = player;
@@ -24,6 +30,7 @@ final class SkillingNotification
         this.crop = crop;
         this.color = color;
         this.icon = icon;
+        this.thumbnailItem = thumbnailItem;
     }
 
     static SkillingNotification contract(String player, String crop, int item, boolean checkHealth)
@@ -33,7 +40,7 @@ final class SkillingNotification
             crop, 0x2ECC71, "Seed_pack.png");
     }
 
-    static SkillingNotification herbs(String player, HerbRunTimer.Run run)
+    static SkillingNotification herbs(String player, FarmRunTimer.Run run)
     {
         String patches = run.notificationPatches();
         String message = player + " your herbs are ready to harvest"
@@ -41,6 +48,30 @@ final class SkillingNotification
         // Herb runs show the player in the sentence rather than as an embed author.
         return new SkillingNotification("🌿 Herb Run", null, message, null,
             0x196F3D, "Ranarr_weed.png");
+    }
+
+    static SkillingNotification farm(String player, FarmRunTimer.Run run)
+    {
+        if (run.type == FarmType.HERB)
+        {
+            return herbs(player, run);
+        }
+        FarmType type = run.type;
+        String action = type.healthCheck ? "check health" : "harvest";
+        String message = player + " your " + type.subject + " are ready to " + action
+            + "\n\n" + run.notificationPatches();
+        return new SkillingNotification(type.emoji + " " + type.label, null, message, null,
+            0x196F3D, null, run.planted.get(0).item);
+    }
+
+    SkillingNotification early(long now, long readyAt)
+    {
+        long minutes = AlertPhase.minutesRemaining(now, readyAt);
+        String upcoming = message.replace("are ready to", "will be ready to")
+            .replace("contract ready to", "contract will be ready to");
+        return new SkillingNotification(heading + " (early reminder)", player,
+            upcoming + "\n\nEstimated ready in " + minutes + (minutes == 1 ? " minute" : " minutes"),
+            crop, color, icon, thumbnailItem);
     }
 
     static SkillingNotification birdhouses(String player)
@@ -58,7 +89,7 @@ final class SkillingNotification
     JsonObject discordEmbed(Instant timestamp)
     {
         JsonObject embed = new JsonObject();
-        embed.addProperty("title", icon == null ? heading : heading.substring(heading.indexOf(' ') + 1));
+        embed.addProperty("title", icon == null && thumbnailItem == null ? heading : heading.substring(heading.indexOf(' ') + 1));
         if (player != null)
         {
             JsonObject author = new JsonObject();
@@ -69,7 +100,7 @@ final class SkillingNotification
             + message + (crop == null ? "" : "\n\nCrop: " + crop));
         embed.addProperty("color", color);
         JsonObject thumbnail = new JsonObject();
-        thumbnail.addProperty("url", icon == null ? ICON_BASE + ItemID.DIBBER + ".png" : "attachment://" + icon);
+        thumbnail.addProperty("url", icon == null ? ICON_BASE + (thumbnailItem == null ? ItemID.DIBBER : thumbnailItem) + ".png" : "attachment://" + icon);
         embed.add("thumbnail", thumbnail);
         JsonObject footer = new JsonObject();
         footer.addProperty("text", NAME);

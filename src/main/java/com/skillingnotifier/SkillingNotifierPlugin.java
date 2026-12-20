@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
 @PluginDescriptor(
     name = "Skilling Notifier",
     internalName = "skilling-notifier",
-    description = "Discord and Telegram notifications for farming contracts, herb runs and bird houses",
+    description = "Discord and Telegram notifications for farming contracts, farming patches and bird houses",
     tags = {"farming", "contract", "herb", "birdhouse", "hunter", "discord", "telegram", "notification"}
 )
 public class SkillingNotifierPlugin extends Plugin
@@ -112,7 +112,7 @@ public class SkillingNotifierPlugin extends Plugin
         private LocalStore store;
         private ContractCatalog catalog;
         private ContractTimer contractTimer;
-        private HerbRunTimer herbTimer;
+        private FarmRunTimer farmTimer;
         private DeliveryLedger ledger;
         private boolean ledgerDirty;
         private final TrackedAccount account = new TrackedAccount();
@@ -145,7 +145,7 @@ public class SkillingNotifierPlugin extends Plugin
                         store = new LocalStore(getPluginDirectory());
                         catalog = new ContractCatalog();
                         contractTimer = new ContractTimer(catalog);
-                        herbTimer = new HerbRunTimer(catalog, contractTimer);
+                        farmTimer = new FarmRunTimer(catalog, contractTimer);
                         ledger = new DeliveryLedger(store.load(DELIVERY_FILE));
                     }
                     ledgerDirty = false;
@@ -248,7 +248,7 @@ public class SkillingNotifierPlugin extends Plugin
                 });
                 return;
             }
-            if (TRACKING.equals(event.getGroup()) && HerbRunTimer.PATCHES.contains(event.getKey()) && event.getProfile() != null)
+            if (TRACKING.equals(event.getGroup()) && FarmPatchLocations.PATCHES.containsKey(event.getKey()) && event.getProfile() != null)
             {
                 String profileKey = event.getProfile();
                 String patch = event.getKey();
@@ -256,8 +256,8 @@ public class SkillingNotifierPlugin extends Plugin
                 submit(() -> {
                     if (ledger != null && account.matches(ledger, profileKey) && trackedProfile().isPresent())
                     {
-                        herbTimer.parse(patch, observation, Instant.now().getEpochSecond(), null, null).ifPresent(value -> {
-                            if (ledger.observeHerb(profileKey, value))
+                        farmTimer.parse(patch, observation, Instant.now().getEpochSecond(), null, null).ifPresent(value -> {
+                            if (ledger.observeFarm(profileKey, value))
                             {
                                 ledgerDirty = true;
                                 flushLedger();
@@ -342,36 +342,42 @@ public class SkillingNotifierPlugin extends Plugin
                         return;
                     }
                 }
-                HerbRunTimer.Run herbs = predictHerbs(key, now);
-                observeHerbs(key, herbs);
+                // Observe every supported type before delivering, even when its alerts are disabled.
+                // That preserves planting identities if a user later enables a type.
+                for (FarmType type : FarmType.values())
+                {
+                    observeFarms(key, predictFarms(type, key, now));
+                }
                 if (!flushLedger())
                 {
                     return;
                 }
                 String player = selected.get().getDisplayName();
-                // No placeholders or notifications attributed to an unknown account.
                 if (player == null || player.trim().isEmpty())
                 {
                     return;
                 }
                 if (config.notifyWhenReady() && item > 0)
                 {
-                    Optional<ContractTimer.Prediction> ready = predictContract(key, item, now);
-                    if (ready.isPresent() && ready.get().ready(now))
-                    {
-                        sendContract(key, player, item, now);
-                    }
+                    sendContract(key, player, item);
                 }
-                if (config.notifyHerbs() && herbs.ready(now) && account.matches(ledger, key))
+                for (FarmType type : FarmType.values())
                 {
-                    sendHerbs(key, player, now);
+                    if (!account.matches(ledger, key))
+                    {
+                        return;
+                    }
+                    if (type.enabled(config))
+                    {
+                        sendFarms(type, key, player);
+                    }
                 }
                 if (config.notifyBirdhouses() && account.matches(ledger, key))
                 {
-                    Optional<BirdHouseTimer.Run> run = predictBirdhouses(key, now);
-                    if (run.isPresent() && run.get().ready(now))
+                    Optional<BirdHouseTimer.Run> run = predictBirdhouses(key, Instant.now().getEpochSecond());
+                    if (run.isPresent() && !run.get().seeded.isEmpty())
                     {
-                        sendBirdhouses(key, player, run.get(), now);
+                        sendBirdhouses(key, player, run.get());
                     }
                 }
             }
@@ -456,7 +462,22 @@ public class SkillingNotifierPlugin extends Plugin
             return channel == DeliveryLedger.Channel.DISCORD ? config.discordNotifications() : config.telegramNotifications();
         }
 
-        private void sendContract(String profile, String player, int item, long now)
+        private AlertPhase due(long now, long readyAt)
+        {
+            return AlertPhase.due(now, readyAt, config.notifyBeforeReady(), config.minutesBeforeReady());
+        }
+
+        private SkillingNotification alert(SkillingNotification ready, AlertPhase phase, long now, long readyAt)
+        {
+            return phase == AlertPhase.EARLY ? ready.early(now, readyAt) : ready;
+        }
+
+        private boolean retryAllowed(String retryKey, DeliveryLedger.Channel channel, long now)
+        {
+            return now >= retries.getOrDefault(retryKey, 0L) && now >= retries.getOrDefault("service." + channel, 0L);
+        }
+
+        private void sendContract(String profile, String player, int item)
         {
             for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
             {
@@ -464,27 +485,31 @@ public class SkillingNotifierPlugin extends Plugin
                 {
                     return;
                 }
-                if (!enabled(channel) || ledger.delivered(profile, channel)
-                    || number(read(profile, "contract")) != item)
-                {
-                    continue;
-                }
-                String retryKey = profile + ".contract." + channel;
-                if (now < retries.getOrDefault(retryKey, 0L) || now < retries.getOrDefault("service." + channel, 0L))
+                if (!enabled(channel) || !config.notifyWhenReady() || number(read(profile, "contract")) != item)
                 {
                     continue;
                 }
                 long checkedAt = Instant.now().getEpochSecond();
                 Optional<ContractTimer.Prediction> current = predictContract(profile, item, checkedAt);
-                if (!current.isPresent() || !current.get().ready(checkedAt))
+                if (!current.isPresent())
                 {
                     return;
                 }
                 ContractTimer.Prediction prediction = current.get();
+                AlertPhase phase = due(checkedAt, prediction.readyAt);
+                if (phase == null || ledger.delivered(profile, channel, phase))
+                {
+                    continue;
+                }
+                String retryKey = profile + ".contract." + channel + "." + phase;
+                if (!retryAllowed(retryKey, channel, checkedAt))
+                {
+                    continue;
+                }
                 SkillingNotification message = SkillingNotification.contract(player, prediction.crop, item, prediction.healthCheckRequired);
-                if (deliver(profile, channel, retryKey, message, now))
+                if (deliver(profile, channel, retryKey, alert(message, phase, checkedAt, prediction.readyAt), checkedAt))
                 {
-                    ledger.markDelivered(profile, channel);
+                    ledger.markDelivered(profile, channel, phase);
                     ledgerDirty = true;
                     if (!flushLedger())
                     {
@@ -494,7 +519,7 @@ public class SkillingNotifierPlugin extends Plugin
             }
         }
 
-        private void sendBirdhouses(String profile, String player, BirdHouseTimer.Run run, long now)
+        private void sendBirdhouses(String profile, String player, BirdHouseTimer.Run run)
         {
             for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
             {
@@ -502,84 +527,90 @@ public class SkillingNotifierPlugin extends Plugin
                 {
                     return;
                 }
-                if (!enabled(channel) || ledger.birdhousesDelivered(profile, channel, run))
-                {
-                    continue;
-                }
-                String retryKey = profile + ".birdhouse." + channel;
-                if (now < retries.getOrDefault(retryKey, 0L) || now < retries.getOrDefault("service." + channel, 0L))
-                {
-                    continue;
-                }
-                // Re-read observations before delivery to avoid sending for a run dismantled meanwhile.
-                Optional<BirdHouseTimer.Run> current = predictBirdhouses(profile, Instant.now().getEpochSecond());
-                if (!current.isPresent() || !current.get().ready(Instant.now().getEpochSecond())
-                    || !sameRun(run, current.get()))
-                {
-                    return;
-                }
-                SkillingNotification message = SkillingNotification.birdhouses(player);
-                if (deliver(profile, channel, retryKey, message, now))
-                {
-                    ledger.markBirdhousesDelivered(profile, channel, run);
-                    ledgerDirty = true;
-                    if (!flushLedger())
-                    {
-                        return;
-                    }
-                }
-            }
-        }
-
-        private HerbRunTimer.Run predictHerbs(String profile, long now)
-        {
-            Integer precision = optionalNumber(read(profile, TimeTrackingConfig.FARM_TICK_OFFSET_PRECISION));
-            Integer offset = optionalNumber(read(profile, TimeTrackingConfig.FARM_TICK_OFFSET));
-            return herbTimer.run(patch -> read(profile, patch), now, precision, offset);
-        }
-
-        private void observeHerbs(String profile, HerbRunTimer.Run run)
-        {
-            for (HerbRunTimer.Observation patch : run.observations)
-            {
-                if (ledger.observeHerb(profile, patch))
-                {
-                    ledgerDirty = true;
-                }
-            }
-        }
-
-        private void sendHerbs(String profile, String player, long now)
-        {
-            for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
-            {
-                if (!account.matches(ledger, profile))
-                {
-                    return;
-                }
-                if (!enabled(channel) || !config.notifyHerbs())
-                {
-                    continue;
-                }
-                String retryKey = profile + ".herb." + channel;
-                if (now < retries.getOrDefault(retryKey, 0L) || now < retries.getOrDefault("service." + channel, 0L))
+                if (!enabled(channel) || !config.notifyBirdhouses())
                 {
                     continue;
                 }
                 long checkedAt = Instant.now().getEpochSecond();
-                HerbRunTimer.Run run = predictHerbs(profile, checkedAt);
-                observeHerbs(profile, run);
-                if (!flushLedger() || !run.ready(checkedAt))
+                Optional<BirdHouseTimer.Run> current = predictBirdhouses(profile, checkedAt);
+                if (!current.isPresent() || current.get().seeded.isEmpty() || !sameRun(run, current.get()))
                 {
                     return;
                 }
-                if (ledger.herbsDelivered(profile, channel, run))
+                AlertPhase phase = due(checkedAt, current.get().readyAt);
+                if (phase == null || ledger.birdhousesDelivered(profile, channel, run, phase))
                 {
                     continue;
                 }
-                if (deliver(profile, channel, retryKey, SkillingNotification.herbs(player, run), now))
+                String retryKey = profile + ".birdhouse." + channel + "." + phase;
+                if (!retryAllowed(retryKey, channel, checkedAt))
                 {
-                    ledger.markHerbsDelivered(profile, channel, run);
+                    continue;
+                }
+                SkillingNotification message = SkillingNotification.birdhouses(player);
+                if (deliver(profile, channel, retryKey, alert(message, phase, checkedAt, current.get().readyAt), checkedAt))
+                {
+                    ledger.markBirdhousesDelivered(profile, channel, run, phase);
+                    ledgerDirty = true;
+                    if (!flushLedger())
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        private FarmRunTimer.Run predictFarms(FarmType type, String profile, long now)
+        {
+            Integer precision = optionalNumber(read(profile, TimeTrackingConfig.FARM_TICK_OFFSET_PRECISION));
+            Integer offset = optionalNumber(read(profile, TimeTrackingConfig.FARM_TICK_OFFSET));
+            return farmTimer.run(type, patch -> read(profile, patch), now, precision, offset);
+        }
+
+        private void observeFarms(String profile, FarmRunTimer.Run run)
+        {
+            for (FarmRunTimer.Observation patch : run.observations)
+            {
+                if (ledger.observeFarm(profile, patch))
+                {
+                    ledgerDirty = true;
+                }
+            }
+        }
+
+        private void sendFarms(FarmType type, String profile, String player)
+        {
+            for (DeliveryLedger.Channel channel : DeliveryLedger.Channel.values())
+            {
+                if (!account.matches(ledger, profile))
+                {
+                    return;
+                }
+                if (!enabled(channel) || !type.enabled(config))
+                {
+                    continue;
+                }
+                long checkedAt = Instant.now().getEpochSecond();
+                FarmRunTimer.Run run = predictFarms(type, profile, checkedAt);
+                observeFarms(profile, run);
+                if (!flushLedger() || run.planted.isEmpty())
+                {
+                    return;
+                }
+                AlertPhase phase = due(checkedAt, run.readyAt);
+                if (phase == null || ledger.farmsDelivered(profile, channel, run, phase))
+                {
+                    continue;
+                }
+                String retryKey = profile + ".farm." + type.name() + "." + channel + "." + phase;
+                if (!retryAllowed(retryKey, channel, checkedAt))
+                {
+                    continue;
+                }
+                SkillingNotification message = SkillingNotification.farm(player, run);
+                if (deliver(profile, channel, retryKey, alert(message, phase, checkedAt, run.readyAt), checkedAt))
+                {
+                    ledger.markFarmsDelivered(profile, channel, run, phase);
                     ledgerDirty = true;
                     if (!flushLedger())
                     {
@@ -692,8 +723,13 @@ public class SkillingNotifierPlugin extends Plugin
                 Optional<ContractTimer.Prediction> prediction = predictContract(key, item, now);
                 status.append("Contract: ").append(contract == null ? "None / unknown" : contract.name)
                     .append(" - ").append(prediction.isPresent() ? eta(prediction.get().readyAt, now) : "No matching healthy crop recorded").append('\n');
-                HerbRunTimer.Run herbs = predictHerbs(key, now);
-                status.append(herbs.status(now, ZoneId.systemDefault()));
+                for (FarmType type : FarmType.values())
+                {
+                    if (type.enabled(config) || type == FarmType.HERB)
+                    {
+                        status.append(predictFarms(type, key, now).status(now, ZoneId.systemDefault()));
+                    }
+                }
                 Optional<BirdHouseTimer.Run> houses = predictBirdhouses(key, now);
                 status.append("Bird houses: ").append(houses.isPresent()
                     ? houses.get().seeded.size() + " seeded - " + (houses.get().seeded.isEmpty() ? "No active run" : eta(houses.get().readyAt, now))

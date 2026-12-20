@@ -19,9 +19,9 @@ final class DeliveryLedger
         return profile + ".contract";
     }
 
-    private String deliveryKey(String profile, Channel channel)
+    private String deliveryKey(String profile, Channel channel, AlertPhase phase)
     {
-        return profile + "." + channel.name();
+        return profile + "." + channel.name() + (phase == AlertPhase.EARLY ? ".early" : "");
     }
 
     boolean observe(String profile, int contract)
@@ -38,7 +38,10 @@ final class DeliveryLedger
         }
         for (Channel channel : Channel.values())
         {
-            data.remove(deliveryKey(profile, channel));
+            for (AlertPhase phase : AlertPhase.values())
+            {
+                data.remove(deliveryKey(profile, channel, phase));
+            }
         }
         if (contract > 0)
         {
@@ -53,44 +56,82 @@ final class DeliveryLedger
 
     boolean delivered(String profile, Channel channel)
     {
-        return Boolean.parseBoolean(data.getProperty(deliveryKey(profile, channel)));
+        return delivered(profile, channel, AlertPhase.READY);
+    }
+
+    boolean delivered(String profile, Channel channel, AlertPhase phase)
+    {
+        return Boolean.parseBoolean(data.getProperty(deliveryKey(profile, channel, phase)))
+            || (phase == AlertPhase.EARLY && delivered(profile, channel, AlertPhase.READY));
     }
 
     void markDelivered(String profile, Channel channel)
     {
-        data.setProperty(deliveryKey(profile, channel), "true");
+        markDelivered(profile, channel, AlertPhase.READY);
+    }
+
+    void markDelivered(String profile, Channel channel, AlertPhase phase)
+    {
+        data.setProperty(deliveryKey(profile, channel, phase), "true");
+    }
+
+    private String birdReceiptKey(String profile, Channel channel, BirdHouseTimer.House house, AlertPhase phase)
+    {
+        return profile + ".birdhouse." + channel.name() + "." + house.location
+            + (phase == AlertPhase.EARLY ? ".early" : "");
     }
 
     boolean birdhousesDelivered(String profile, Channel channel, BirdHouseTimer.Run run)
     {
-        return run.seeded.stream().allMatch(house -> house.cycle().equals(data.getProperty(
-            profile + ".birdhouse." + channel.name() + "." + house.location)));
+        return birdhousesDelivered(profile, channel, run, AlertPhase.READY);
+    }
+
+    boolean birdhousesDelivered(String profile, Channel channel, BirdHouseTimer.Run run, AlertPhase phase)
+    {
+        return run.seeded.stream().allMatch(house -> house.cycle().equals(data.getProperty(birdReceiptKey(profile, channel, house, phase)))
+            || (phase == AlertPhase.EARLY && house.cycle().equals(data.getProperty(birdReceiptKey(profile, channel, house, AlertPhase.READY)))));
     }
 
     void markBirdhousesDelivered(String profile, Channel channel, BirdHouseTimer.Run run)
     {
+        markBirdhousesDelivered(profile, channel, run, AlertPhase.READY);
+    }
+
+    void markBirdhousesDelivered(String profile, Channel channel, BirdHouseTimer.Run run, AlertPhase phase)
+    {
         for (BirdHouseTimer.House house : run.seeded)
         {
-            data.setProperty(profile + ".birdhouse." + channel.name() + "." + house.location,
-                house.cycle());
+            data.setProperty(birdReceiptKey(profile, channel, house, phase), house.cycle());
         }
     }
 
-    private String herbStateKey(String profile, String patch)
+    private String farmPrefix(String profile, String patch)
     {
-        return profile + ".herb.state." + patch;
+        FarmType type = FarmPatchLocations.PATCHES.get(patch).type;
+        // Retain original herb keys so upgrades don't re-notify existing runs.
+        return profile + (type == FarmType.HERB ? ".herb" : ".farm." + type.name());
     }
 
-    private String herbReceiptKey(String profile, Channel channel, String patch)
+    private String farmStateKey(String profile, String patch)
     {
-        return profile + ".herb." + channel.name() + "." + patch;
+        return farmPrefix(profile, patch) + ".state." + patch;
+    }
+
+    private String farmReceiptKey(String profile, Channel channel, String patch, AlertPhase phase)
+    {
+        return farmPrefix(profile, patch) + "." + channel.name() + "." + patch + (phase == AlertPhase.EARLY ? ".early" : "");
     }
 
     // Persist planting identity rather than the observation timestamp: Time Tracking
     // refreshes observations even when a patch has not changed.
-    boolean observeHerb(String profile, HerbRunTimer.Observation patch)
+    boolean observeHerb(String profile, FarmRunTimer.Observation patch)
     {
-        String key = herbStateKey(profile, patch.patch);
+        return observeFarm(profile, patch);
+    }
+
+    boolean observeFarm(String profile, FarmRunTimer.Observation patch)
+    {
+        String key = farmStateKey(profile, patch.patch);
         String previous = data.getProperty(key);
         String[] parts = previous == null ? new String[0] : previous.split(":", -1);
         long cycle = patch.observedAt;
@@ -121,7 +162,10 @@ final class DeliveryLedger
         {
             for (Channel channel : Channel.values())
             {
-                data.remove(herbReceiptKey(profile, channel, patch.patch));
+                for (AlertPhase phase : AlertPhase.values())
+                {
+                    data.remove(farmReceiptKey(profile, channel, patch.patch, phase));
+                }
             }
         }
         String next = patch.item + ":" + patch.progress + ":" + cycle + ":" + patch.observedAt;
@@ -133,29 +177,40 @@ final class DeliveryLedger
         return true;
     }
 
-    private String herbCycle(String profile, HerbRunTimer.Observation patch)
+    private String farmCycle(String profile, FarmRunTimer.Observation patch)
     {
-        String state = data.getProperty(herbStateKey(profile, patch.patch), "");
+        String state = data.getProperty(farmStateKey(profile, patch.patch), "");
         String[] parts = state.split(":", -1);
         return parts.length == 4 ? parts[0] + ":" + parts[2] : null;
     }
 
-    boolean herbsDelivered(String profile, Channel channel, HerbRunTimer.Run run)
+    boolean herbsDelivered(String profile, Channel channel, FarmRunTimer.Run run)
+    {
+        return farmsDelivered(profile, channel, run, AlertPhase.READY);
+    }
+
+    boolean farmsDelivered(String profile, Channel channel, FarmRunTimer.Run run, AlertPhase phase)
     {
         return run.planted.stream().allMatch(patch -> {
-            String cycle = herbCycle(profile, patch);
-            return cycle != null && cycle.equals(data.getProperty(herbReceiptKey(profile, channel, patch.patch)));
+            String cycle = farmCycle(profile, patch);
+            return cycle != null && (cycle.equals(data.getProperty(farmReceiptKey(profile, channel, patch.patch, phase)))
+                || (phase == AlertPhase.EARLY && cycle.equals(data.getProperty(farmReceiptKey(profile, channel, patch.patch, AlertPhase.READY)))));
         });
     }
 
-    void markHerbsDelivered(String profile, Channel channel, HerbRunTimer.Run run)
+    void markHerbsDelivered(String profile, Channel channel, FarmRunTimer.Run run)
     {
-        for (HerbRunTimer.Observation patch : run.planted)
+        markFarmsDelivered(profile, channel, run, AlertPhase.READY);
+    }
+
+    void markFarmsDelivered(String profile, Channel channel, FarmRunTimer.Run run, AlertPhase phase)
+    {
+        for (FarmRunTimer.Observation patch : run.planted)
         {
-            String cycle = herbCycle(profile, patch);
+            String cycle = farmCycle(profile, patch);
             if (cycle != null)
             {
-                data.setProperty(herbReceiptKey(profile, channel, patch.patch), cycle);
+                data.setProperty(farmReceiptKey(profile, channel, patch.patch, phase), cycle);
             }
         }
     }
