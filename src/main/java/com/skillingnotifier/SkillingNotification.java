@@ -42,11 +42,7 @@ final class SkillingNotification
 
     static SkillingNotification herbs(String player, FarmRunTimer.Run run)
     {
-        String patches = run.notificationPatches();
-        String message = player + " your herbs are ready to harvest"
-            + (patches.isEmpty() ? "" : "\n\n" + patches);
-        // Herb runs show the player in the sentence rather than as an embed author.
-        return new SkillingNotification("🌿 Herb Run", null, message, null,
+        return new SkillingNotification("🌿 Herb Run", null, farmMessage(player, run), null,
             0x196F3D, "Ranarr_weed.png");
     }
 
@@ -57,11 +53,16 @@ final class SkillingNotification
             return herbs(player, run);
         }
         FarmType type = run.type;
-        String action = type.healthCheck ? "check health" : "harvest";
-        String message = player + " your " + type.subject + " are ready to " + action
-            + "\n\n" + run.notificationPatches();
-        return new SkillingNotification(type.emoji + " " + type.label, null, message, null,
+        return new SkillingNotification(type.emoji + " " + type.label, null, farmMessage(player, run), null,
             0x196F3D, null, run.planted.get(0).item);
+    }
+
+    private static String farmMessage(String player, FarmRunTimer.Run run)
+    {
+        String action = run.type.healthCheck ? "check health" : "harvest";
+        String patches = run.notificationPatches();
+        return player + " your " + run.type.subject + " are ready to " + action + "."
+            + (patches.isEmpty() ? "" : "\n" + patches);
     }
 
     SkillingNotification early(long now, long readyAt)
@@ -74,9 +75,9 @@ final class SkillingNotification
             crop, color, icon, thumbnailItem);
     }
 
-    static SkillingNotification birdhouses(String player)
+    static SkillingNotification birdhouses()
     {
-        return new SkillingNotification("🟠 Bird houses", player, "Bird houses are ready to check", null,
+        return new SkillingNotification("🟠 Bird houses Run", null, "Bird houses are ready to check", null,
             0xE67E22, "Birdhouse.png");
     }
 
@@ -96,8 +97,7 @@ final class SkillingNotification
             author.addProperty("name", player);
             embed.add("author", author);
         }
-        embed.addProperty("description", ("Ranarr_weed.png".equals(icon) ? "\n" : "")
-            + message + (crop == null ? "" : "\n\nCrop: " + crop));
+        embed.addProperty("description", message + (crop == null ? "" : "\n\nCrop: " + crop));
         embed.addProperty("color", color);
         JsonObject thumbnail = new JsonObject();
         thumbnail.addProperty("url", icon == null ? ICON_BASE + (thumbnailItem == null ? ItemID.DIBBER : thumbnailItem) + ".png" : "attachment://" + icon);
