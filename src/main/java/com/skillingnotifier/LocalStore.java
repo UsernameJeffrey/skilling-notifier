@@ -7,7 +7,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import net.runelite.client.util.Filepath;
 
-/** Persists private settings and delivery receipts inside the plugin data directory. */
+/** Persists local delivery receipts inside the plugin data directory. */
 final class LocalStore
 {
     private final Filepath directory;

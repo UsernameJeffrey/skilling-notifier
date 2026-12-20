@@ -61,6 +61,15 @@ final class NotificationSender
         return body;
     }
 
+    Result sendTest(DeliveryLedger.Channel channel, NotificationCredentials credentials, boolean enabled)
+    {
+        if (!enabled)
+        {
+            return new Result(false, "Enable notifications for this service first", 0);
+        }
+        return send(channel, credentials, "Skilling Notifier: test notification. Your notification channel is working.");
+    }
+
     Result send(DeliveryLedger.Channel channel, NotificationCredentials credentials, String message)
     {
         HttpUrl url = channel == DeliveryLedger.Channel.DISCORD ? credentials.discordUrl() : credentials.telegramUrl();
